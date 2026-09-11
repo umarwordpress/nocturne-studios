@@ -1,0 +1,143 @@
+.hero {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 140px var(--gutter) 80px;
+  overflow: hidden;
+}
+
+.bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 40%, rgba(124, 58, 255, 0.18) 0%, transparent 65%),
+    radial-gradient(ellipse 40% 30% at 80% 20%, rgba(255, 58, 110, 0.1) 0%, transparent 55%),
+    radial-gradient(ellipse 30% 25% at 20% 80%, rgba(0, 245, 200, 0.07) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+.grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(124, 58, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124, 58, 255, 0.05) 1px, transparent 1px);
+  background-size: 60px 60px;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, #000 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, #000 30%, transparent 75%);
+  pointer-events: none;
+}
+
+.inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(124, 58, 255, 0.12);
+  border: 1px solid rgba(124, 58, 255, 0.3);
+  border-radius: 100px;
+  padding: 6px 16px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--accent-soft);
+  margin-bottom: 28px;
+  animation: fadeUp 0.6s var(--ease) both;
+}
+
+.tag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent3);
+  animation: pulse 2s infinite;
+}
+
+.title {
+  animation: fadeUp 0.6s 0.1s var(--ease) both;
+  text-wrap: balance;
+}
+
+.title span {
+  display: block;
+}
+
+.sub {
+  max-width: 560px;
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--muted);
+  margin: 24px auto 40px;
+  animation: fadeUp 0.6s 0.2s var(--ease) both;
+  text-wrap: pretty;
+}
+
+.sub strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.buttons {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+  animation: fadeUp 0.6s 0.3s var(--ease) both;
+}
+
+.scrollHint {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono), monospace;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+  animation: fadeUp 0.6s 0.5s var(--ease) both;
+}
+
+.scrollLine {
+  width: 1px;
+  height: 36px;
+  background: linear-gradient(to bottom, var(--accent), transparent);
+}
+
+@media (max-width: 640px) {
+  .hero {
+    padding-top: 120px;
+    min-height: auto;
+    padding-bottom: 64px;
+  }
+
+  .sub {
+    font-size: 15.5px;
+  }
+
+  .buttons :global(.btn-primary) {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .scrollHint {
+    display: none;
+  }
+}
