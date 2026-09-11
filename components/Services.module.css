@@ -4,6 +4,16 @@
   gap: 16px;
 }
 
+/* Each grid child is the Stagger wrapper; the card inside must fill it so
+   equal-height rows still work. */
+.grid > * {
+  display: flex;
+}
+
+.grid > * > .card {
+  flex: 1;
+}
+
 .card {
   background: var(--card);
   border: 1px solid var(--border);
@@ -11,27 +21,41 @@
   padding: 36px 32px 32px;
   position: relative;
   overflow: hidden;
-  transition: border-color 0.3s var(--ease), transform 0.3s var(--ease),
+  transition: border-color 0.3s var(--ease), transform 0.45s var(--ease),
     box-shadow 0.3s var(--ease);
   text-decoration: none;
   display: flex;
   flex-direction: column;
   color: inherit;
+  transform-style: preserve-3d;
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
+    translateY(var(--lift, 0px));
 }
 
 .card:hover {
+  --lift: -4px;
   border-color: rgba(124, 58, 255, 0.35);
-  transform: translateY(-4px);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(124, 58, 255, 0.15);
 }
 
+/* Snap to the cursor while it is over the card; ease back out on leave. */
+.card[data-active] {
+  transition: border-color 0.3s var(--ease), transform 0.12s linear,
+    box-shadow 0.3s var(--ease);
+}
+
+/* Spotlight that tracks the pointer, positioned by --mx / --my. */
 .card::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(124, 58, 255, 0.07) 0%, transparent 60%);
+  background: radial-gradient(
+    380px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(124, 58, 255, 0.16),
+    transparent 65%
+  );
   opacity: 0;
-  transition: opacity 0.3s;
+  transition: opacity 0.35s var(--ease);
   pointer-events: none;
 }
 
@@ -75,7 +99,16 @@
 
 .card:hover .iconWrap {
   border-color: var(--border-strong);
-  transform: translateY(-2px);
+  transform: translateY(-2px) translateZ(28px);
+}
+
+.card:hover .iconWrap svg {
+  animation: iconPop 0.5s var(--ease);
+}
+
+@keyframes iconPop {
+  40% { transform: scale(1.18) rotate(-6deg); }
+  to { transform: scale(1); }
 }
 
 .iconWrap svg {
@@ -143,6 +176,24 @@
 
 .card:hover .arrow {
   gap: 12px;
+}
+
+/* Underline that draws in from the left on hover. */
+.arrow::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  height: 1px;
+  width: 100%;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s var(--ease);
+}
+
+.card:hover .arrow::after {
+  transform: scaleX(1);
 }
 
 @media (max-width: 900px) {

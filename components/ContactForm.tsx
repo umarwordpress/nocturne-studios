@@ -1,6 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
 import { budgetOptions, serviceOptions } from "@/lib/site-data";
 import {
   emptyContact,
@@ -14,11 +16,18 @@ import styles from "./ContactForm.module.css";
 type Status =
   | { state: "idle" }
   | { state: "submitting" }
-  | { state: "success"; message: string }
+  | { state: "redirecting" }
   | { state: "error"; message: string };
 
 export default function ContactForm() {
   const id = useId();
+  const router = useRouter();
+
+  // Warm the thank-you route so the redirect after submit is instant.
+  useEffect(() => {
+    router.prefetch("/thank-you");
+  }, [router]);
+
   const [values, setValues] = useState<ContactPayload>(emptyContact);
   const [errors, setErrors] = useState<ContactErrors>({});
   const [touched, setTouched] = useState<Partial<Record<keyof ContactPayload, boolean>>>({});
@@ -80,10 +89,18 @@ export default function ContactForm() {
         return;
       }
 
-      setStatus({ state: "success", message: data.message });
+      // Hand the first name to the thank-you page, then send them there.
+      try {
+        sessionStorage.setItem("nocturne:firstName", values.firstName.trim());
+      } catch {
+        // Storage blocked — the thank-you page falls back to a generic greeting.
+      }
+
+      setStatus({ state: "redirecting" });
       setValues(emptyContact);
       setTouched({});
       setErrors({});
+      router.push("/thank-you");
     } catch {
       setStatus({
         state: "error",
@@ -93,7 +110,7 @@ export default function ContactForm() {
   }
 
   const messageLength = values.message.length;
-  const submitting = status.state === "submitting";
+  const busy = status.state === "submitting" || status.state === "redirecting";
 
   return (
     <section className={styles.section} id="contact">
@@ -225,17 +242,28 @@ export default function ContactForm() {
             </div>
           </div>
 
-          <button type="submit" className={styles.submit} disabled={submitting}>
-            {submitting && <span className={styles.spinner} aria-hidden="true" />}
-            {submitting ? "Sending…" : "Send Message — Let's Level Up Together"}
-          </button>
+          <motion.button
+            type="submit"
+            className={styles.submit}
+            disabled={busy}
+            whileHover={busy ? undefined : { y: -3 }}
+            whileTap={busy ? undefined : { scale: 0.985 }}
+            transition={{ type: "spring", stiffness: 400, damping: 28 }}
+          >
+            {busy && <span className={styles.spinner} aria-hidden="true" />}
+            {status.state === "submitting"
+              ? "Sending…"
+              : status.state === "redirecting"
+                ? "Sent — taking you through…"
+                : "Send Message — Let's Level Up Together"}
+          </motion.button>
 
           {/* aria-live so the outcome is announced, not just shown. */}
           <div aria-live="polite" role="status">
-            {status.state === "success" && (
+            {status.state === "redirecting" && (
               <p className={`${styles.banner} ${styles.success}`}>
                 <span aria-hidden="true">✓</span>
-                {status.message}
+                Message sent — redirecting you now.
               </p>
             )}
             {status.state === "error" && (

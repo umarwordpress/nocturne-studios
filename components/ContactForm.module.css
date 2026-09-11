@@ -135,8 +135,8 @@ textarea.input {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), opacity 0.2s;
-  box-shadow: 0 0 30px rgba(124, 58, 255, 0.2);
+  transition: box-shadow 0.25s var(--ease), opacity 0.2s;
+  box-shadow: 0 6px 24px rgba(124, 58, 255, 0.24);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -144,14 +144,12 @@ textarea.input {
 }
 
 .submit:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 0 50px rgba(124, 58, 255, 0.4);
+  box-shadow: 0 12px 40px rgba(124, 58, 255, 0.42);
 }
 
 .submit:disabled {
   opacity: 0.6;
   cursor: progress;
-  transform: none;
 }
 
 .spinner {

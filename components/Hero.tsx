@@ -1,29 +1,41 @@
+import ActionLink from "./motion/ActionLink";
+import AnimatedText from "./motion/AnimatedText";
+import HeroBackdrop from "./HeroBackdrop";
+import HeroIntro from "./HeroIntro";
 import styles from "./Hero.module.css";
 
 export default function Hero() {
   return (
     <section className={styles.hero}>
-      <div className={styles.bg} aria-hidden="true" />
-      <div className={styles.grid} aria-hidden="true" />
+      <HeroBackdrop />
 
       <div className={styles.inner}>
-        <p className={styles.tag}>Gaming Marketing Agency</p>
+        <HeroIntro delay={0.05}>
+          <p className={styles.tag}>Gaming Marketing Agency</p>
+        </HeroIntro>
+
         <h1 className={styles.title}>
-          Level Up
-          <span className="gradient-text">Your Reach</span>
+          <AnimatedText text="Level Up" delay={0.15} />
+          <span className={`${styles.line} gradient-text`}>Your Reach</span>
         </h1>
-        <p className={styles.sub}>
-          <strong>Nocturne Studios</strong> helps gamers, streamers, and studios grow their
-          audience with performance-led marketing built for the modern gaming landscape.
-        </p>
-        <div className={styles.buttons}>
-          <a href="#contact" className="btn-primary">
-            Start Your Campaign <span aria-hidden="true">→</span>
-          </a>
-          <a href="#services" className="btn-secondary">
-            See What We Do
-          </a>
-        </div>
+
+        <HeroIntro delay={0.75}>
+          <p className={styles.sub}>
+            <strong>Nocturne Studios</strong> helps gamers, streamers, and studios grow their
+            audience with performance-led marketing built for the modern gaming landscape.
+          </p>
+        </HeroIntro>
+
+        <HeroIntro delay={0.9}>
+          <div className={styles.buttons}>
+            <ActionLink href="#contact" arrow>
+              Start Your Campaign
+            </ActionLink>
+            <ActionLink href="#services" variant="secondary">
+              See What We Do
+            </ActionLink>
+          </div>
+        </HeroIntro>
       </div>
 
       <div className={styles.scrollHint} aria-hidden="true">

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Syne, Space_Mono } from "next/font/google";
+import MotionProvider from "@/components/MotionProvider";
 import "./globals.css";
 
 const bebas = Bebas_Neue({
@@ -67,10 +68,15 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${bebas.variable} ${syne.variable} ${spaceMono.variable}`}>
       <body>
+        {/* Motion renders its initial (hidden) state into the HTML, so without
+            JS the animated content would never appear. */}
+        <noscript>
+          <style>{`[data-anim], [data-anim] * { opacity: 1 !important; transform: none !important; }`}</style>
+        </noscript>
         <a href="#main" className="skip-link">
           Skip to content
         </a>
-        {children}
+        <MotionProvider>{children}</MotionProvider>
       </body>
     </html>
   );

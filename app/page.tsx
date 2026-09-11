@@ -8,7 +8,7 @@ import Marquee from "@/components/Marquee";
 import Nav from "@/components/Nav";
 import Partners from "@/components/Partners";
 import Process from "@/components/Process";
-import ScrollReveal from "@/components/ScrollReveal";
+import ScrollProgress from "@/components/ScrollProgress";
 import Services from "@/components/Services";
 import Stats from "@/components/Stats";
 import Testimonials from "@/components/Testimonials";
@@ -17,7 +17,7 @@ export default function Home() {
   return (
     <>
       <CustomCursor />
-      <ScrollReveal />
+      <ScrollProgress />
       <Nav />
       <main id="main">
         <Hero />

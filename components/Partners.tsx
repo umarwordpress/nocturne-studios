@@ -1,9 +1,11 @@
+import InteractiveCards from "./InteractiveCards";
+import Reveal from "./motion/Reveal";
 import { partners, type Partner } from "@/lib/site-data";
 import styles from "./Partners.module.css";
 
 function PartnerCard({ partner }: { partner: Partner }) {
   return (
-    <article className={styles.card}>
+    <article className={styles.card} data-card>
       <div className={styles.top}>
         <span className={`${styles.avatar} ${styles[`avatar${partner.avatar}`]}`} aria-hidden="true">
           {partner.initials}
@@ -32,17 +34,23 @@ export default function Partners() {
     <section className={`${styles.section} band`} id="partners">
       <div className={styles.header}>
         <div>
-          <p className="section-tag">Our Network</p>
-          <h2>Marketing Partners</h2>
-          <p className="section-desc" style={{ marginBottom: 0 }}>
-            Trusted creators and channels we work with to put your brand in front of millions of
-            real gamers.
-          </p>
+          <Reveal direction="left">
+            <p className="section-tag">Our Network</p>
+          </Reveal>
+          <Reveal delay={0.08}>
+            <h2>Marketing Partners</h2>
+          </Reveal>
+          <Reveal delay={0.16}>
+            <p className="section-desc" style={{ marginBottom: 0 }}>
+              Trusted creators and channels we work with to put your brand in front of millions of
+              real gamers.
+            </p>
+          </Reveal>
         </div>
         <p className={styles.count}>{partners.length} Active Partners &amp; Growing</p>
       </div>
 
-      <div className={styles.scrollWrap}>
+      <InteractiveCards className={styles.scrollWrap}>
         <div className={styles.track}>
           {/* Second pass is a visual clone for the seamless loop. */}
           {[0, 1].map((copy) => (
@@ -53,7 +61,7 @@ export default function Partners() {
             </div>
           ))}
         </div>
-      </div>
+      </InteractiveCards>
     </section>
   );
 }

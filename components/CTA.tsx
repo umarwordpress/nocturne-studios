@@ -1,9 +1,11 @@
+import ActionLink from "./motion/ActionLink";
+import Reveal from "./motion/Reveal";
 import styles from "./CTA.module.css";
 
 export default function CTA() {
   return (
     <section className={styles.section}>
-      <div className={styles.inner}>
+      <Reveal direction="scale" className={styles.inner} amount={0.3}>
         <p className={`section-tag ${styles.tag}`}>Ready to Grow?</p>
         <h2>
           Your Audience
@@ -15,11 +17,11 @@ export default function CTA() {
           or brand into a gaming phenomenon.
         </p>
         <div className={styles.buttons}>
-          <a href="#contact" className="btn-primary">
-            Book a Free Strategy Call <span aria-hidden="true">→</span>
-          </a>
+          <ActionLink href="#contact" arrow>
+            Book a Free Strategy Call
+          </ActionLink>
         </div>
-      </div>
+      </Reveal>
     </section>
   );
 }

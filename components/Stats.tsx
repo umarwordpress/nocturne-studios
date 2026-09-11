@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Stagger, StaggerItem } from "./motion/Stagger";
 import { stats } from "@/lib/site-data";
 import styles from "./Stats.module.css";
 
@@ -58,16 +59,21 @@ function CountUp({ value }: { value: string }) {
 
 export default function Stats() {
   return (
-    <section className={styles.section} aria-label="Agency results">
-      {stats.map((stat, i) => (
-        <div key={stat.label} className={`${styles.block} reveal reveal-delay-${i}`}>
+    <Stagger
+      className={styles.section}
+      stagger={0.09}
+      amount={0.3}
+      as="div"
+    >
+      {stats.map((stat) => (
+        <StaggerItem key={stat.label} className={styles.block}>
           <p className={styles.num}>
             <CountUp value={stat.value} />
             <span className={styles.suffix}>{stat.suffix}</span>
           </p>
           <p className={styles.label}>{stat.label}</p>
-        </div>
+        </StaggerItem>
       ))}
-    </section>
+    </Stagger>
   );
 }

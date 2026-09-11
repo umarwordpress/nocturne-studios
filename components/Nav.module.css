@@ -33,7 +33,12 @@
   flex-shrink: 0;
 }
 
+.logo:hover .logoIcon {
+  transform: rotate(-12deg) scale(1.08);
+}
+
 .logoIcon {
+  transition: transform 0.45s var(--ease);
   width: 32px;
   height: 32px;
   background: linear-gradient(135deg, var(--accent), var(--accent2));
@@ -58,6 +63,7 @@
 }
 
 .links a {
+  position: relative;
   color: var(--muted);
   text-decoration: none;
   font-size: 13px;
@@ -69,6 +75,25 @@
 
 .links a:hover {
   color: var(--text);
+}
+
+/* Underline wipes in from the left, out to the right. */
+.links a:not(.cta)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.35s var(--ease);
+}
+
+.links a:not(.cta):hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
 }
 
 .cta {

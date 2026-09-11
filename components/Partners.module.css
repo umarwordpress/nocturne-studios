@@ -84,7 +84,11 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(124, 58, 255, 0.06), transparent 60%);
+  background: radial-gradient(
+    300px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(124, 58, 255, 0.14),
+    transparent 65%
+  );
   opacity: 0;
   transition: opacity 0.3s;
   pointer-events: none;
@@ -109,7 +113,12 @@
   z-index: 1;
 }
 
+.card:hover .avatar {
+  transform: rotate(-4deg) scale(1.06);
+}
+
 .avatar {
+  transition: transform 0.4s var(--ease);
   width: 46px;
   height: 46px;
   border-radius: var(--r-lg);
@@ -162,6 +171,12 @@
   border-radius: 50%;
   flex-shrink: 0;
   background: currentColor;
+  animation: livePulse 2.4s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 currentColor; }
+  50% { opacity: 0.6; box-shadow: 0 0 0 3px transparent; }
 }
 
 .name {

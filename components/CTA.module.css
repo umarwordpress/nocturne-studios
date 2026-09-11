@@ -11,6 +11,18 @@
   inset: 0;
   background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(124, 58, 255, 0.15), transparent 70%);
   pointer-events: none;
+  animation: ctaBreathe 9s ease-in-out infinite;
+}
+
+@keyframes ctaBreathe {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.09); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section::before {
+    animation: none;
+  }
 }
 
 .inner {
@@ -50,9 +62,4 @@
     font-size: 15.5px;
   }
 
-  .buttons :global(.btn-primary),
-  .buttons :global(.btn-secondary) {
-    width: 100%;
-    justify-content: center;
-  }
 }

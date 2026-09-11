@@ -7,24 +7,29 @@
   margin: 0 auto;
 }
 
-.steps {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 40px;
-  margin-top: 60px;
+.stepsWrap {
   position: relative;
-  counter-reset: step;
+  margin-top: 60px;
 }
 
-.steps::before {
-  content: "";
+.rail {
   position: absolute;
   top: 28px;
   left: 28px;
   right: 28px;
   height: 1px;
   background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3), var(--accent));
-  opacity: 0.25;
+  opacity: 0.35;
+  transform-origin: left;
+  display: block;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 40px;
+  position: relative;
+  list-style: none;
 }
 
 .step {
@@ -32,6 +37,7 @@
 }
 
 .num {
+  overflow: hidden;
   width: 56px;
   height: 56px;
   border-radius: 50%;
@@ -47,12 +53,35 @@
   margin-bottom: 24px;
   position: relative;
   z-index: 1;
-  transition: border-color 0.3s, box-shadow 0.3s;
+  transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s var(--ease);
 }
 
 .step:hover .num {
   border-color: rgba(124, 58, 255, 0.5);
   box-shadow: 0 0 24px rgba(124, 58, 255, 0.2);
+  transform: translateY(-3px);
+}
+
+/* Sheen that sweeps across the step number on hover. */
+.num::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(124, 58, 255, 0.45) 50%, transparent 70%);
+  transform: translateX(-140%);
+  transition: transform 0.7s var(--ease);
+}
+
+.step:hover .num::after {
+  transform: translateX(140%);
+}
+
+.step:hover .title {
+  color: var(--accent-soft);
+}
+
+.title {
+  transition: color 0.3s var(--ease);
 }
 
 .title {
@@ -74,7 +103,7 @@
     gap: 32px;
   }
 
-  .steps::before {
+  .rail {
     display: none;
   }
 }
