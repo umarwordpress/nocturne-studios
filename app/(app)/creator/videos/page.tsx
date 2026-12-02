@@ -72,10 +72,8 @@ export default async function MyVideos({ searchParams }: { searchParams: Promise
               <tr>
                 <th>Video</th>
                 <th>Review</th>
-                <th className="r">Reported views</th>
                 <th className="r">Eligible views</th>
                 <th className="r">Earning</th>
-                <th>Earning status</th>
                 <th>Views updated</th>
               </tr>
             </thead>
@@ -83,23 +81,27 @@ export default async function MyVideos({ searchParams }: { searchParams: Promise
               {subs.map((s) => (
                 <tr key={s.id}>
                   <td className="wrap">
-                    <span className={ui.cellTitle}>{s.title}</span>
+                    <span className={ui.cellTitle} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+                      <span style={{ flex: "none", marginTop: 3 }}>
+                        <PlatformIcon platform={s.platform} size={16} />
+                      </span>
+                      {s.title}
+                    </span>
                     <span className={ui.cellMeta}>
-                      <PlatformIcon platform={s.platform} size={14} /> {s.campaign.title} · {s.platform} · Submitted{" "}
-                      {formatDateTime(s.submittedAt)}
+                      {s.campaign.title} · Submitted {formatDateTime(s.submittedAt)}
                     </span>
                     {s.rejectionReason && <span className={ui.cellError}>Rejected: {s.rejectionReason}</span>}
                   </td>
                   <td>
                     <Badge status={s.status} />
                   </td>
-                  <td className="r num">{formatNumber(s.reported)}</td>
-                  <td className="r num">{formatNumber(s.eligible)}</td>
+                  <td className="r num">
+                    {formatNumber(s.eligible)}
+                    <span className={ui.cellMeta}>of {formatNumber(s.reported)} reported</span>
+                  </td>
                   <td className="r">
                     <Money minor={s.earningMinor} currency={s.currency} />
-                  </td>
-                  <td>
-                    <Badge status={s.earningStatus} />
+                    <span className={ui.cellMeta}>{s.earningStatus}</span>
                   </td>
                   <td>
                     {isManual(s.platform) && reports.get(s.id)?.status === "Pending" ? (

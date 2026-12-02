@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PlatformIcon } from "@/components/Icons";
 import { notFound } from "next/navigation";
 import { SubmitDraftButton } from "@/components/app/Forms";
 import { Badge, Callout, EmptyState, Meter, Money, PageHeader, Panel, Stat, StatGrid, Table, ui } from "@/components/app/ui";
@@ -83,7 +84,12 @@ export default async function BrandCampaignReport({ params }: Props) {
               {c.submissions.map((s) => (
                 <tr key={s.id}>
                   <td className="wrap">
-                    <span className={ui.cellTitle}>{s.title}</span>
+                    <span className={ui.cellTitle} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+                    <span style={{ flex: "none", marginTop: 3 }}>
+                      <PlatformIcon platform={s.platform} size={16} />
+                    </span>
+                    {s.title}
+                  </span>
                     <span className={ui.cellMeta}>Submitted {formatDateTime(s.submittedAt)}</span>
                     {s.rejectionReason && <span className={ui.cellError}>Rejected: {s.rejectionReason}</span>}
                   </td>

@@ -317,8 +317,6 @@ export async function getAdminOverview() {
     underReview: subs.filter((s) => s.status === "Under review").length,
     syncErrors: allSubs.filter((s) => !s.sync.ok),
     pendingWithdrawals,
-    // shortcut: fraud flags arrive with the fraud review queue in Phase 3.
-    fraudFlags: [] as { id: string; reason: string; submission: EnrichedSubmission }[],
     campaigns: all,
   };
 }

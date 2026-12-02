@@ -259,11 +259,16 @@
   background: var(--active-bg);
 }
 
-.avatar[aria-current="page"] {
+.avatar[data-current],
+.avatar:focus-visible {
   box-shadow: 0 0 0 2px var(--bar), 0 0 0 4px var(--accent-bright);
+  outline: none;
 }
 
 .avatar {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
@@ -275,6 +280,173 @@
   color: #fff;
   font-weight: 600;
   font-size: 14px;
+}
+
+/* ---------- Profile menu (native popover, top layer) ---------- */
+.menu {
+  position: fixed;
+  inset: 68px 16px auto auto;
+  width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--white);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 18px 48px rgb(0 0 0 / 0.35);
+  font-family: var(--font-text);
+}
+
+.menuHead {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.avatarLg {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  font-size: 16px;
+  cursor: default;
+}
+
+.menuWho {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menuWho strong {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuWho span {
+  color: var(--steel);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuWho .menuRole {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.menuSection {
+  margin: 0;
+  padding: 12px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.menuLabel {
+  float: left; /* keeps the legend inside the fieldset's padding */
+  width: 100%;
+  padding: 0;
+  margin-bottom: 8px;
+  color: var(--steel);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.themeSwitch {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--hover-bg);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.themeSwitch label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 9px;
+  color: var(--steel);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.themeSwitch label:hover {
+  color: var(--text);
+}
+
+.themeSwitch label[data-checked] {
+  background: var(--chip-active);
+  color: var(--strong);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.themeSwitch label:has(:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.menuLinks {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.menuLinks a,
+.menuFoot button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menuLinks a:hover,
+.menuFoot button:hover {
+  background: var(--active-bg);
+}
+
+.menuLinks a[aria-current="page"] {
+  color: var(--accent);
+}
+
+.menuLinks a:focus-visible,
+.menuFoot button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.menuFoot {
+  padding-top: 6px;
+}
+
+.menuFoot button {
+  color: var(--danger);
 }
 
 /* ---------- Stage: the rounded surface under the bar ---------- */

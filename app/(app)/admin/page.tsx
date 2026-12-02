@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Badge, EmptyState, Meter, Money, PageHeader, Panel, Stat, StatGrid, Table, ui } from "@/components/app/ui";
-import { getAdminOverview } from "@/lib/data";
+import { PlatformIcon } from "@/components/Icons";
+import { EmptyState, Meter, Money, PageHeader, Panel, Stat, StatGrid, Table, ui } from "@/components/app/ui";
+import { getAdminOverview, getPendingViewReports } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { formatDateTime, formatNumber } from "@/lib/format";
 
@@ -9,7 +10,8 @@ export const metadata: Metadata = { title: "Admin overview" };
 
 export default async function AdminOverview() {
   await requireUser("admin");
-  const o = await getAdminOverview();
+  const [o, reports] = await Promise.all([getAdminOverview(), getPendingViewReports()]);
+  const SHOW = 5; // keep the two side-by-side panels a similar height
   const live = o.campaigns.filter((c) => c.status === "Active");
 
   return (
@@ -19,7 +21,7 @@ export default async function AdminOverview() {
       <StatGrid>
         <Stat label="Campaign approvals" value={o.pendingApprovals.length} note="Waiting for review" tone={o.pendingApprovals.length ? "warning" : undefined} />
         <Stat label="Withdrawals to process" value={o.pendingWithdrawals.length} note="Pending or processing" tone={o.pendingWithdrawals.length ? "warning" : undefined} />
-        <Stat label="Fraud reviews" value={o.fraudFlags.length} note="Open flags" tone={o.fraudFlags.length ? "danger" : undefined} />
+        <Stat label="Views to verify" value={reports.length} note="TikTok, Instagram, Facebook" tone={reports.length ? "warning" : undefined} />
         <Stat label="Sync errors" value={o.syncErrors.length} note="Videos whose last sync failed" tone={o.syncErrors.length ? "danger" : undefined} />
       </StatGrid>
       <StatGrid>
@@ -30,33 +32,27 @@ export default async function AdminOverview() {
       </StatGrid>
 
       <div className={ui.twoCol}>
-        <Panel title="Fraud review queue" flush>
-          {o.fraudFlags.length === 0 ? (
-            <EmptyState title="Nothing flagged" body="Automatic fraud checks arrive with view tracking." />
+        <Panel
+          title="Views to verify"
+          description="Creator-reported counts waiting for a check"
+          actions={reports.length > 0 && <Link href="/admin/views" className="text-link">Verify all</Link>}
+        >
+          {reports.length === 0 ? (
+            <EmptyState title="Nothing to verify" body="New view reports appear here when creators send them." />
           ) : (
-          <Table caption="Fraud review queue">
-            <thead>
-              <tr>
-                <th>Video</th>
-                <th>Reason</th>
-                <th className="r">Eligible views</th>
-              </tr>
-            </thead>
-            <tbody>
-              {o.fraudFlags.map((f) => (
-                <tr key={f.id}>
-                  <td className="wrap">
-                    <span className={ui.cellTitle}>{f.submission.title}</span>
-                    <span className={ui.cellMeta}>
-                      {f.submission.creator.name} · {f.submission.campaign.title}
-                    </span>
-                  </td>
-                  <td className="wrap">{f.reason}</td>
-                  <td className="r num">{formatNumber(f.submission.eligible)}</td>
-                </tr>
+            <ul className={ui.list}>
+              {reports.slice(0, SHOW).map((r) => (
+                <li key={r.id}>
+                  <strong>
+                    <PlatformIcon platform={r.platform} size={14} /> {r.creator}
+                  </strong>
+                  <span className={ui.cellMeta}>
+                    {formatNumber(r.views)} views · {r.campaign} · {formatDateTime(r.submittedAt)}
+                  </span>
+                </li>
               ))}
-            </tbody>
-          </Table>
+              {reports.length > SHOW && <li className={ui.cellMeta}>and {reports.length - SHOW} more</li>}
+            </ul>
           )}
         </Panel>
 
@@ -65,13 +61,14 @@ export default async function AdminOverview() {
             <p className="muted">All videos synced on their last attempt.</p>
           ) : (
             <ul className={ui.list}>
-              {o.syncErrors.map((s) => (
+              {o.syncErrors.slice(0, SHOW).map((s) => (
                 <li key={s.id}>
-                  <Badge status="Error" /> <strong>{s.title}</strong>
+                  <strong>{s.title}</strong>
                   <span className={ui.cellError}>{s.sync.error}</span>
                   <span className={ui.cellMeta}>Last success {s.sync.lastSuccessAt ? formatDateTime(s.sync.lastSuccessAt) : "never"}</span>
                 </li>
               ))}
+              {o.syncErrors.length > SHOW && <li className={ui.cellMeta}>and {o.syncErrors.length - SHOW} more</li>}
             </ul>
           )}
         </Panel>

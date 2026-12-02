@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PlatformIcon } from "@/components/Icons";
 import { Badge, EmptyState, Money, PageHeader, Panel, Table, ui } from "@/components/app/ui";
 import { getBrandCampaigns } from "@/lib/data";
 import { requireBrand } from "@/lib/session";
@@ -34,7 +35,6 @@ export default async function BrandCampaigns() {
               <tr>
                 <th>Campaign</th>
                 <th>Status</th>
-                <th>Runs</th>
                 <th>Rate</th>
                 <th className="r">Eligible views</th>
                 <th className="r">Budget</th>
@@ -47,14 +47,17 @@ export default async function BrandCampaigns() {
                     <Link href={`/brand/campaigns/${c.id}`} className={ui.cellTitle}>
                       {c.title}
                     </Link>
-                    <span className={ui.cellMeta}>{c.platforms.join(", ")}</span>
+                    <span className={ui.cellMeta} style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                      {c.platforms.map((p) => (
+                        <PlatformIcon key={p} platform={p} size={14} />
+                      ))}
+                      <span>
+                        {formatDateTime(c.startsAt)} → {formatDateTime(c.endsAt)}
+                      </span>
+                    </span>
                   </td>
                   <td>
                     <Badge status={c.status} />
-                  </td>
-                  <td className={ui.cellMeta}>
-                    {formatDateTime(c.startsAt)}
-                    <br />→ {formatDateTime(c.endsAt)}
                   </td>
                   <td className={ui.cellMeta}>{formatRate(c.rateMinor, c.currency)}</td>
                   <td className="r num">{formatNumber(c.eligible)}</td>

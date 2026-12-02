@@ -90,8 +90,8 @@ export default function CampaignForm() {
             <option>PKR</option>
           </select>,
         )}
-        {field("rate", `Rate per 1,000 eligible views (${v.currency})`, <input inputMode="decimal" {...props("rate")} className={`${styles.input} num`} />)}
-        {field("budget", `Total budget (${v.currency})`, <input inputMode="decimal" {...props("budget")} className={`${styles.input} num`} />)}
+        {field("rate", `Rate per 1K views (${v.currency})`, <input inputMode="decimal" {...props("rate")} className={`${styles.input} num`} />, "Paid on eligible views only")}
+        {field("budget", `Total budget (${v.currency})`, <input inputMode="decimal" {...props("budget")} className={`${styles.input} num`} />, "Shared across platforms")}
         {field("cap", "Cap per video (views)", <input inputMode="numeric" {...props("cap")} className={`${styles.input} num`} />, "Optional")}
       </div>
       {coverage !== null && (

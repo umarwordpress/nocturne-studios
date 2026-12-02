@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PlatformIcon } from "@/components/Icons";
 import Link from "next/link";
 import { Badge, Meter, Money, PageHeader, Panel, Stat, StatGrid, Table, ui } from "@/components/app/ui";
 import { getBrandCampaigns } from "@/lib/data";
@@ -33,7 +34,7 @@ export default async function BrandDashboard() {
       <StatGrid>
         <Stat label="Active campaigns" value={live.length} note={`${campaigns.length} in total`} />
         <Stat label="Participants" value={live.reduce((t, c) => t + c.participants, 0)} note="Across active campaigns" />
-        <Stat label="Reported views" value={formatNumber(live.reduce((t, c) => t + c.reported, 0))} note="As returned by YouTube" />
+        <Stat label="Reported views" value={formatNumber(live.reduce((t, c) => t + c.reported, 0))} note="Synced or verified, all platforms" />
         <Stat label="Eligible views" value={formatNumber(live.reduce((t, c) => t + c.eligible, 0))} note="What you pay for" />
       </StatGrid>
 
@@ -69,7 +70,7 @@ export default async function BrandDashboard() {
                   <Link href={`/brand/campaigns/${c.id}`} className={ui.cellTitle}>
                     {c.title}
                   </Link>
-                  <span className={ui.cellMeta}>{c.participants} participants</span>
+                  <span className={ui.cellMeta}>{c.participants} {c.participants === 1 ? "participant" : "participants"}</span>
                 </td>
                 <td>
                   <Badge status={c.status} />
@@ -101,7 +102,12 @@ export default async function BrandDashboard() {
             {recent.map((s) => (
               <tr key={s.id}>
                 <td className="wrap">
-                  <span className={ui.cellTitle}>{s.title}</span>
+                  <span className={ui.cellTitle} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+                    <span style={{ flex: "none", marginTop: 3 }}>
+                      <PlatformIcon platform={s.platform} size={16} />
+                    </span>
+                    {s.title}
+                  </span>
                   <span className={ui.cellMeta}>{s.campaign.title}</span>
                 </td>
                 <td>

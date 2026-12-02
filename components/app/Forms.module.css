@@ -85,8 +85,22 @@ textarea.input {
 }
 
 /* Rows whose fields carry help text: align labels, not bottoms. */
+/* Equal columns that fill the card, so a row of fields never leaves one stranded on its own line. */
 .rowTop {
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: start;
+}
+
+.rowTop .field {
+  min-width: 0;
+}
+
+fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
 }
 
 .good {

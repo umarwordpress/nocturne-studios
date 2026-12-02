@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { applyTheme, setTheme, themeStore } from "@/lib/theme";
+import { applyTheme, setTheme, themeStore, type ThemePref } from "@/lib/theme";
 import { signOutAction } from "@/app/(app)/(auth)/actions";
 import { Icon, type IconName } from "@/components/Icons";
 import styles from "./AppShell.module.css";
@@ -38,32 +38,125 @@ const roleLabel: Record<Role, string> = { creator: "Creator", brand: "Brand", ad
 const roleHome: Record<Role, string> = { creator: "/creator/dashboard", brand: "/brand/dashboard", admin: "/admin" };
 const roleSettings: Record<Role, string> = { creator: "/creator/settings", brand: "/brand/settings", admin: "/admin/settings" };
 
-function ThemeToggle() {
+const themeOptions: { value: ThemePref; label: string; icon: React.ReactNode }[] = [
+  {
+    value: "light",
+    label: "Light",
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r="3.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    value: "dark",
+    label: "Dark",
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M16 12.5A6.5 6.5 0 0 1 7.5 4a6.5 6.5 0 1 0 8.5 8.5z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  {
+    value: "system",
+    label: "System",
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+        <rect x="2.5" y="3.5" width="15" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M7 17h6M10 13.5V17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+];
+
+/** Account menu: who is signed in, theme, settings and sign-out. Native popover gives Esc, outside-click and focus return. */
+function ProfileMenu({ role, account, email, pathname }: { role: Role; account: string; email: string; pathname: string }) {
   const pref = useSyncExternalStore(themeStore.subscribe, themeStore.get, themeStore.getServer);
-  // "system" shows whatever the OS currently resolves to.
-  const isLight =
-    pref === "light" || (pref === "system" && typeof window !== "undefined" && document.documentElement.dataset.appTheme === "light");
+  const ref = useRef<HTMLDivElement>(null);
+  const close = () => ref.current?.hidePopover();
+
   return (
-    <button
-      type="button"
-      className={styles.iconButton}
-      onClick={() => setTheme(isLight ? "dark" : "light")}
-      aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
-      title={isLight ? "Dark mode" : "Light mode"}
-    >
-      {isLight ? (
-        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M16 12.5A6.5 6.5 0 0 1 7.5 4a6.5 6.5 0 1 0 8.5 8.5z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-        </svg>
-      ) : (
-        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
-          <circle cx="10" cy="10" r="3.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-          <path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
-      )}
-    </button>
+    <>
+      <button
+        type="button"
+        popoverTarget="profile-menu"
+        className={styles.avatar}
+        data-current={pathname === roleSettings[role] || undefined}
+        aria-label={`Account menu for ${account}`}
+      >
+        <span aria-hidden="true">{initials(account)}</span>
+      </button>
+
+      <div id="profile-menu" popover="auto" ref={ref} className={styles.menu}>
+        <div className={styles.menuHead}>
+          <span className={`${styles.avatar} ${styles.avatarLg}`} aria-hidden="true">
+            {initials(account)}
+          </span>
+          <div className={styles.menuWho}>
+            <strong>{account}</strong>
+            <span>{email}</span>
+            <span className={styles.menuRole}>{roleLabel[role]}</span>
+          </div>
+        </div>
+
+        <fieldset className={styles.menuSection}>
+          <legend className={styles.menuLabel}>Theme</legend>
+          <div className={styles.themeSwitch}>
+            {themeOptions.map((t) => (
+              <label key={t.value} data-checked={pref === t.value || undefined}>
+                <input
+                  type="radio"
+                  name="app-theme"
+                  value={t.value}
+                  checked={pref === t.value}
+                  onChange={() => setTheme(t.value)}
+                  className="visually-hidden"
+                />
+                {t.icon}
+                {t.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <nav className={styles.menuLinks} aria-label="Account">
+          {menuLinks[role].map((l) => (
+            <Link key={l.href} href={l.href} onClick={close} aria-current={pathname === l.href ? "page" : undefined}>
+              <Icon name={l.icon} size={18} />
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+
+        <form action={signOutAction} className={styles.menuFoot}>
+          <button type="submit">
+            <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8M12 6.5L15.5 10 12 13.5M15.5 10H8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Log out
+          </button>
+        </form>
+      </div>
+    </>
   );
 }
+
+const menuLinks: Record<Role, NavItem[]> = {
+  creator: [
+    { href: "/creator/settings", label: "Profile & settings", icon: "settings" },
+    { href: "/creator/withdrawals", label: "Payout account", icon: "wallet" },
+    { href: "/creator/earnings", label: "Earnings", icon: "earnings" },
+  ],
+  brand: [
+    { href: "/brand/settings", label: "Brand profile & settings", icon: "settings" },
+    { href: "/brand/campaigns", label: "My campaigns", icon: "campaign" },
+  ],
+  admin: [
+    { href: "/admin/settings", label: "Profile & settings", icon: "settings" },
+    { href: "/admin/withdrawals", label: "Payout requests", icon: "wallet" },
+  ],
+};
 
 const initials = (name: string) =>
   name
@@ -75,11 +168,13 @@ const initials = (name: string) =>
 export default function AppShell({
   role,
   account,
+  email,
   demo = false,
   children,
 }: {
   role: Role;
   account: string;
+  email: string;
   /** Shows the "Demo workspace" notice; set DEMO_MODE=true only on seeded, non-production databases. */
   demo?: boolean;
   children: React.ReactNode;
@@ -90,8 +185,9 @@ export default function AppShell({
   useEffect(() => applyTheme(), []);
 
   // Longest matching prefix wins, so /brand/campaigns/new doesn't also light up /brand/campaigns.
+  // The home tab ("/admin") is a prefix of every admin URL, so it only matches exactly.
   const active = nav[role]
-    .filter((i) => pathname === i.href || pathname.startsWith(i.href + "/"))
+    .filter((i) => pathname === i.href || (i.href !== roleHome[role] && pathname.startsWith(i.href + "/")))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   return (
@@ -124,25 +220,7 @@ export default function AppShell({
         </nav>
 
         <div className={styles.right}>
-          <ThemeToggle />
-          <form action={signOutAction}>
-            <button type="submit" className={styles.iconButton} aria-label="Log out" title="Log out">
-              <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8M12 6.5L15.5 10 12 13.5M15.5 10H8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-          </form>
-          <Link
-            href={roleSettings[role]}
-            className={styles.avatar}
-            aria-current={pathname === roleSettings[role] ? "page" : undefined}
-            title="Profile & settings"
-          >
-            <span aria-hidden="true">{initials(account)}</span>
-            <span className="visually-hidden">
-              Profile and settings for {account} ({roleLabel[role]}, demo)
-            </span>
-          </Link>
+          <ProfileMenu role={role} account={account} email={email} pathname={pathname} />
         </div>
       </header>
 

@@ -25,12 +25,18 @@ export default async function CreatorHome() {
     <>
       <PageHeader person={user.name} title="Home" />
 
-      {syncErrors.map((s) => (
-        <Callout key={s.id} tone="warning">
-          <strong>“{s.title}” didn&apos;t sync.</strong> {s.sync.error} Last successful sync{" "}
-          {s.sync.lastSuccessAt ? formatDateTime(s.sync.lastSuccessAt) : "never"}.
+      {syncErrors.length > 0 && (
+        // One notice, not one per video: the details live on the Videos page.
+        <Callout tone="warning">
+          <strong>
+            {syncErrors.length === 1 ? `“${syncErrors[0].title}” needs attention.` : `${syncErrors.length} videos need attention.`}
+          </strong>{" "}
+          {syncErrors.length === 1 ? syncErrors[0].sync.error : "Their latest views couldn't be read or were rejected."}{" "}
+          <Link href="/creator/videos" className="text-link">
+            See videos
+          </Link>
         </Callout>
-      ))}
+      )}
 
       <div className={styles.layout}>
         <div>
@@ -98,7 +104,7 @@ export default async function CreatorHome() {
             </section>
           ))}
 
-          <section className={`${ui.card} ${styles.center}`}>
+          <section className={ui.card}>
             <h2 className={styles.cardTitle}>Submit videos</h2>
             <Link href="/creator/videos" className={`btn btn-secondary ${styles.full}`}>
               <Icon name="plus" size={16} /> Add video
