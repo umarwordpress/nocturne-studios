@@ -19,6 +19,11 @@
   color: var(--text);
 }
 
+/* Leave room for the modal's close button. */
+.wrap[data-modal] .header {
+  padding-right: 44px;
+}
+
 .header {
   display: flex;
   gap: 18px;
@@ -203,6 +208,11 @@
 @media (max-width: 860px) {
   .joinBar {
     bottom: 64px;
+  }
+
+  /* In the modal the bottom nav is behind the backdrop, so pin to the dialog's edge. */
+  .wrap[data-modal] .joinBar {
+    bottom: 0;
   }
 }
 
