@@ -1,0 +1,81 @@
+/* Layout pieces shared by the marketing sub-pages. */
+
+.twoCol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-8);
+  align-items: start;
+}
+
+.twoCol .lede {
+  margin-top: var(--s-4);
+}
+
+.defs,
+.checklist {
+  background: var(--white);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card);
+  padding: var(--s-2) var(--s-6);
+}
+
+.defs > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: var(--s-4);
+  padding: var(--s-4) 0;
+}
+
+.defs > div + div,
+.checklist li + li {
+  border-top: 1px solid var(--line);
+}
+
+.defs dt {
+  font-weight: 600;
+}
+
+.defs dd {
+  color: var(--steel);
+}
+
+.checklist {
+  list-style: none;
+}
+
+.checklist li {
+  display: flex;
+  gap: var(--s-3);
+  padding: var(--s-4) 0;
+}
+
+/* Check mark drawn with borders, so no icon asset is needed. */
+.checklist li::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 11px;
+  margin: 0.3em 4px 0 2px;
+  border-right: 2px solid var(--accent-bright);
+  border-bottom: 2px solid var(--accent-bright);
+  transform: rotate(45deg);
+}
+
+@media (max-width: 900px) {
+  .twoCol {
+    grid-template-columns: 1fr;
+    gap: var(--s-6);
+  }
+}
+
+@media (max-width: 520px) {
+  .defs,
+  .checklist {
+    padding: var(--s-1) var(--s-5);
+  }
+
+  .defs > div {
+    grid-template-columns: 1fr;
+    gap: var(--s-1);
+  }
+}

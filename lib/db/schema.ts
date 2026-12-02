@@ -1,0 +1,272 @@
+// Database schema. Column names are snake_case in Postgres (see `casing` in lib/db/index.ts
+// and drizzle.config.ts); JS keys are camelCase. Money is always integer minor units.
+
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+const updatedAt = () =>
+  timestamp({ withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date());
+
+// ---------- Auth (shape required by Better Auth) ----------
+
+export const user = pgTable("user", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  email: text().notNull().unique(),
+  emailVerified: boolean().notNull().default(false),
+  image: text(),
+  role: text({ enum: ["creator", "brand", "admin"] }).notNull().default("creator"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const session = pgTable(
+  "session",
+  {
+    id: text().primaryKey(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    token: text().notNull().unique(),
+    ipAddress: text(),
+    userAgent: text(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.userId)],
+);
+
+export const account = pgTable(
+  "account",
+  {
+    id: text().primaryKey(),
+    accountId: text().notNull(),
+    providerId: text().notNull(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accessToken: text(),
+    refreshToken: text(),
+    idToken: text(),
+    accessTokenExpiresAt: timestamp({ withTimezone: true }),
+    refreshTokenExpiresAt: timestamp({ withTimezone: true }),
+    scope: text(),
+    password: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.userId)],
+);
+
+export const verification = pgTable(
+  "verification",
+  {
+    id: text().primaryKey(),
+    identifier: text().notNull(),
+    value: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.identifier)],
+);
+
+// ---------- Profiles ----------
+
+export const creatorProfiles = pgTable("creator_profiles", {
+  userId: text()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  displayName: text().notNull(),
+  phone: text(),
+  country: text(),
+  currency: text({ enum: ["USD", "PKR"] }).notNull().default("PKR"),
+  bio: text(),
+  updatedAt: updatedAt(),
+});
+
+export const brandProfiles = pgTable("brand_profiles", {
+  id: uuid().primaryKey().defaultRandom(),
+  ownerId: text()
+    .notNull()
+    .unique()
+    .references(() => user.id, { onDelete: "cascade" }),
+  brandName: text().notNull(),
+  legalName: text(),
+  website: text(),
+  description: text(),
+  contactName: text(),
+  phone: text(),
+  country: text(),
+  verification: text({ enum: ["Pending", "Verified", "Rejected"] }).notNull().default("Pending"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+// ---------- Campaigns ----------
+
+export const campaignStatuses = [
+  "Draft",
+  "Pending approval",
+  "Scheduled",
+  "Active",
+  "Paused",
+  "Expired",
+  "Completed",
+  "Rejected",
+] as const;
+
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    brandId: uuid()
+      .notNull()
+      .references(() => brandProfiles.id, { onDelete: "restrict" }),
+    title: text().notNull(),
+    summary: text().notNull(),
+    platforms: text().array().notNull().default(sql`'{YouTube}'`),
+    currency: text({ enum: ["USD", "PKR"] }).notNull(),
+    rateMinor: integer().notNull(), // per 1,000 eligible views
+    budgetMinor: bigint({ mode: "number" }).notNull(),
+    capViewsPerVideo: integer(),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    endsAt: timestamp({ withTimezone: true }).notNull(),
+    status: text({ enum: campaignStatuses }).notNull().default("Draft"),
+    eligibility: text().array().notNull().default(sql`'{}'`),
+    guidelines: text().array().notNull().default(sql`'{}'`),
+    prohibited: text().array().notNull().default(sql`'{}'`),
+    submittedForApprovalAt: timestamp({ withTimezone: true }),
+    reviewedAt: timestamp({ withTimezone: true }),
+    reviewedBy: text().references(() => user.id),
+    rejectionReason: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index().on(t.brandId),
+    index().on(t.status),
+    check("campaigns_rate_positive", sql`${t.rateMinor} > 0`),
+    check("campaigns_budget_positive", sql`${t.budgetMinor} > 0`),
+    check("campaigns_dates", sql`${t.endsAt} > ${t.startsAt}`),
+  ],
+);
+
+export const campaignJoins = pgTable(
+  "campaign_joins",
+  {
+    campaignId: uuid()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    creatorId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    joinedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.campaignId, t.creatorId] })],
+);
+
+// ---------- Videos and metrics ----------
+
+export const videoSubmissions = pgTable(
+  "video_submissions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    campaignId: uuid()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "restrict" }),
+    creatorId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    platform: text({ enum: ["YouTube"] }).notNull(),
+    videoId: text().notNull(),
+    url: text().notNull(),
+    title: text(),
+    status: text({ enum: ["Tracking", "Under review", "Final", "Rejected"] }).notNull().default("Under review"),
+    earningStatus: text({ enum: ["Estimated", "Pending", "Approved", "Adjusted", "Rejected"] })
+      .notNull()
+      .default("Estimated"),
+    rejectionReason: text(),
+    syncOk: boolean().notNull().default(true),
+    syncError: text(),
+    lastSyncAt: timestamp({ withTimezone: true }),
+    submittedAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    // A video can earn from one campaign only, ever.
+    uniqueIndex("video_submissions_platform_video").on(t.platform, t.videoId),
+    index().on(t.campaignId),
+    index().on(t.creatorId),
+  ],
+);
+
+export const videoMetricSnapshots = pgTable(
+  "video_metric_snapshots",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    submissionId: uuid()
+      .notNull()
+      .references(() => videoSubmissions.id, { onDelete: "cascade" }),
+    at: timestamp({ withTimezone: true }).notNull(),
+    views: bigint({ mode: "number" }).notNull(),
+  },
+  (t) => [index().on(t.submissionId, t.at)],
+);
+
+// ---------- Money ----------
+
+export const withdrawalRequests = pgTable(
+  "withdrawal_requests",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    creatorId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    amountMinor: bigint({ mode: "number" }).notNull(),
+    currency: text({ enum: ["USD", "PKR"] }).notNull(),
+    method: text().notNull(),
+    status: text({ enum: ["Pending", "Approved", "Processing", "Paid", "Rejected"] }).notNull().default("Pending"),
+    reference: text().notNull().unique(),
+    requestedAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.creatorId), check("withdrawal_amount_positive", sql`${t.amountMinor} > 0`)],
+);
+
+// ---------- Audit ----------
+
+/** Every admin action touching money, campaign rules or account status lands here. */
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    actorId: text().references(() => user.id, { onDelete: "set null" }),
+    action: text().notNull(),
+    entityType: text().notNull(),
+    entityId: text().notNull(),
+    reason: text(),
+    before: jsonb(),
+    after: jsonb(),
+    at: createdAt(),
+  },
+  (t) => [index().on(t.entityType, t.entityId), index().on(t.at)],
+);

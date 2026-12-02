@@ -1,0 +1,309 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding-top: var(--s-2);
+}
+
+.imageRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+}
+
+.avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1ea1ed, #0b6fb3);
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.imageRow :global(.btn) {
+  min-height: 40px;
+  cursor: pointer;
+}
+
+/* The real file input is visually hidden; show its focus on the label button. */
+.imageRow label:has(+ input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.linkButton {
+  margin-left: var(--s-3);
+  background: none;
+  border: 0;
+  color: var(--danger);
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4) var(--s-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.field label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--steel);
+}
+
+.verified {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--success-tint);
+  color: var(--success);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  font-size: var(--fs-base);
+}
+
+.input:focus-visible {
+  border-color: var(--accent-bright);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.input[readonly],
+.input:disabled {
+  color: var(--steel);
+  cursor: not-allowed;
+}
+
+textarea.input {
+  resize: vertical;
+}
+
+.hint {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--steel);
+}
+
+.error {
+  font-size: var(--fs-sm);
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.actions :global(.btn:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--warning-tint);
+  font-size: var(--fs-sm);
+}
+
+/* Theme picker */
+.themes {
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s-3);
+}
+
+.themeCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--s-3);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line-strong);
+  cursor: pointer;
+}
+
+.themeCard[data-checked] {
+  box-shadow: 0 0 0 2px var(--accent-bright);
+}
+
+.themeCard:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.themeLabel {
+  font-weight: 600;
+  margin-top: var(--s-2);
+}
+
+.swatch {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 4px;
+  height: 72px;
+  padding: 6px;
+  border-radius: 10px;
+}
+
+.swatch span {
+  border-radius: 5px;
+}
+
+.swatch span:first-child {
+  grid-row: 1 / -1;
+}
+
+.swatch-dark {
+  background: #0f1011;
+}
+
+.swatch-dark span {
+  background: #232427;
+}
+
+.swatch-light {
+  background: #f4f5f7;
+  box-shadow: inset 0 0 0 1px rgb(15 16 17 / 0.08);
+}
+
+.swatch-light span {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(15 16 17 / 0.08);
+}
+
+.swatch-system {
+  background: linear-gradient(135deg, #0f1011 50%, #f4f5f7 50%);
+}
+
+.swatch-system span {
+  background: rgb(127 127 127 / 0.35);
+}
+
+/* Notification switches */
+.toggles {
+  list-style: none;
+}
+
+.toggles li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-3) 0;
+}
+
+.toggles li + li {
+  border-top: 1px solid var(--line);
+}
+
+.toggleLabel {
+  display: block;
+  font-weight: 500;
+}
+
+.switch {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 0.15s;
+}
+
+.switch[aria-checked="true"] {
+  background: var(--accent-bright);
+}
+
+.switch[aria-checked="true"] span {
+  transform: translateX(18px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch span {
+    transition: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .themes {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: var(--s-2);
+  }
+
+  .swatch {
+    height: 52px;
+  }
+}
+
+.saved {
+  background: var(--success-tint);
+}

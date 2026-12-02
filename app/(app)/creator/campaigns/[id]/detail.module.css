@@ -1,0 +1,228 @@
+.wrap {
+  max-width: 760px;
+  margin: 0 auto;
+  background: var(--white);
+  border-radius: 24px;
+  box-shadow: var(--shadow-card);
+  padding: 28px 28px 0;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 20px;
+  font-size: var(--fs-sm);
+  color: var(--steel);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--text);
+}
+
+.header {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.headText {
+  flex: 1;
+  min-width: 0;
+}
+
+.brand {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.headText h1 {
+  font-size: clamp(1.375rem, 1.1rem + 1vw, 1.75rem);
+  margin: 4px 0;
+}
+
+.sub {
+  font-size: var(--fs-sm);
+  color: var(--steel);
+}
+
+.status {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--paper-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 24px 0 8px;
+  padding: 16px 8px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+  text-align: center;
+}
+
+.strip > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.strip dt {
+  font-size: 13px;
+  color: var(--steel);
+}
+
+.strip dd {
+  font-weight: 600;
+}
+
+.small {
+  font-size: 11.5px;
+  font-weight: 400 !important;
+  color: var(--steel);
+}
+
+.section {
+  padding: 24px 0;
+}
+
+.section + .section {
+  border-top: 1px solid var(--line);
+}
+
+.section h2 {
+  font-size: 1.125rem;
+  margin-bottom: 14px;
+}
+
+.kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--steel);
+  margin-bottom: 4px;
+}
+
+.body {
+  color: var(--muted);
+}
+
+.rates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.rateCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.rateHead {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.rateValue {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.rows {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rows li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  font-size: var(--fs-sm);
+}
+
+.rowIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.rows strong {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.rowBody {
+  color: var(--muted);
+}
+
+/* Sticky action, like the reference's "Join campaign" bar */
+.joinBar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -28px;
+  padding: 16px 28px 22px;
+  background: var(--white);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 24px 24px;
+  text-align: center;
+}
+
+.joinBar :global(.btn),
+.joinBtn {
+  min-width: min(380px, 100%);
+}
+
+@media (max-width: 860px) {
+  .joinBar {
+    bottom: 64px;
+  }
+}
+
+@media (max-width: 600px) {
+  .wrap {
+    padding: 20px 18px 0;
+    border-radius: 18px;
+  }
+
+  .header {
+    flex-wrap: wrap;
+  }
+
+  .strip {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 16px;
+  }
+
+  .joinBar {
+    margin: 0 -18px;
+    padding: 14px 18px 18px;
+  }
+}

@@ -1,0 +1,294 @@
+import "server-only";
+// Every dashboard read goes through here. Rows come from Postgres; derived numbers
+// (eligible views, earnings, balances) come from the tested rules in lib/earnings.ts.
+
+import { and, count, desc, eq, inArray, or } from "drizzle-orm";
+import { db, schema } from "./db";
+import { earningMinor, eligibleViews, reportedViews, type Snapshot } from "./earnings";
+import type { Currency } from "./format";
+import { liveStatus } from "./campaign-schema";
+
+const { campaigns, brandProfiles, videoSubmissions, videoMetricSnapshots, campaignJoins, withdrawalRequests, user } = schema;
+
+// shortcut: minimum withdrawals are constants; move to an admin-editable settings table in Phase 3.
+export const MIN_WITHDRAWAL_MINOR: Record<Currency, number> = { USD: 1000, PKR: 200000 };
+
+export type CampaignStatus = (typeof schema.campaignStatuses)[number];
+export type EarningStatus = (typeof videoSubmissions.$inferSelect)["earningStatus"];
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0]!.toUpperCase())
+    .slice(0, 2)
+    .join("");
+
+const iso = (d: Date | null) => (d ? d.toISOString() : null);
+
+type CampaignRow = typeof campaigns.$inferSelect;
+type SubmissionRow = typeof videoSubmissions.$inferSelect;
+
+/** Loads everything needed to compute metrics for a set of campaigns, in four queries. */
+async function hydrate(rows: CampaignRow[]) {
+  if (!rows.length) return [];
+  const campaignIds = rows.map((c) => c.id);
+  const brandIds = [...new Set(rows.map((c) => c.brandId))];
+
+  const [brands, subs] = await Promise.all([
+    db.select().from(brandProfiles).where(inArray(brandProfiles.id, brandIds)),
+    db.select().from(videoSubmissions).where(inArray(videoSubmissions.campaignId, campaignIds)),
+  ]);
+  const subIds = subs.map((s) => s.id);
+  const creatorIds = [...new Set(subs.map((s) => s.creatorId))];
+  const [snaps, creators] = await Promise.all([
+    subIds.length
+      ? db.select().from(videoMetricSnapshots).where(inArray(videoMetricSnapshots.submissionId, subIds))
+      : Promise.resolve([]),
+    creatorIds.length
+      ? db
+          .select({ id: user.id, name: user.name, channel: schema.creatorProfiles.displayName })
+          .from(user)
+          .leftJoin(schema.creatorProfiles, eq(schema.creatorProfiles.userId, user.id))
+          .where(inArray(user.id, creatorIds))
+      : Promise.resolve([]),
+  ]);
+
+  const snapsBy = new Map<string, Snapshot[]>();
+  for (const s of snaps) {
+    const list = snapsBy.get(s.submissionId) ?? [];
+    list.push({ at: s.at.toISOString(), views: s.views });
+    snapsBy.set(s.submissionId, list);
+  }
+  const brandBy = new Map(brands.map((b) => [b.id, b]));
+  const creatorBy = new Map(creators.map((c) => [c.id, c]));
+
+  return rows.map((c) => {
+    const campaign = toCampaign(c);
+    const b = brandBy.get(c.brandId)!;
+    const brand = { id: b.id, name: b.brandName, initials: initials(b.brandName), verified: b.verification === "Verified" };
+    const submissions = subs
+      .filter((s) => s.campaignId === c.id)
+      .map((s) => toSubmission(s, campaign, brand, creatorBy.get(s.creatorId), snapsBy.get(s.id) ?? []))
+      .sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt));
+    const counted = submissions.filter((s) => s.earningStatus !== "Rejected");
+    const sum = (list: typeof submissions) => list.reduce((t, s) => t + s.earningMinor, 0);
+    const estimatedSpend = sum(counted);
+    return {
+      ...campaign,
+      brand,
+      submissions,
+      participants: new Set(submissions.map((s) => s.creatorId)).size,
+      reported: submissions.reduce((t, s) => t + s.reported, 0),
+      eligible: submissions.reduce((t, s) => t + s.eligible, 0),
+      estimatedSpend,
+      approvedSpend: sum(counted.filter((s) => s.earningStatus === "Approved")),
+      remainingBudget: Math.max(0, c.budgetMinor - estimatedSpend),
+    };
+  });
+}
+
+function toCampaign(c: CampaignRow) {
+  return {
+    ...c,
+    status: liveStatus(c),
+    startsAt: c.startsAt.toISOString(),
+    endsAt: c.endsAt.toISOString(),
+    submittedForApprovalAt: iso(c.submittedForApprovalAt),
+    reviewedAt: iso(c.reviewedAt),
+    createdAt: c.createdAt.toISOString(),
+    updatedAt: c.updatedAt.toISOString(),
+    currency: c.currency as Currency,
+  };
+}
+
+function toSubmission(
+  s: SubmissionRow,
+  campaign: ReturnType<typeof toCampaign>,
+  brand: { id: string; name: string; initials: string; verified: boolean },
+  creator: { id: string; name: string; channel: string | null } | undefined,
+  snapshots: Snapshot[],
+) {
+  const eligible =
+    s.status === "Rejected" ? 0 : eligibleViews(snapshots, campaign.endsAt, campaign.capViewsPerVideo ?? undefined);
+  return {
+    id: s.id,
+    campaignId: s.campaignId,
+    creatorId: s.creatorId,
+    title: s.title ?? "Untitled video",
+    platform: s.platform,
+    videoId: s.videoId,
+    url: s.url,
+    status: s.status,
+    earningStatus: s.earningStatus,
+    rejectionReason: s.rejectionReason ?? undefined,
+    submittedAt: s.submittedAt.toISOString(),
+    sync: { ok: s.syncOk, lastSuccessAt: iso(s.lastSyncAt), error: s.syncError ?? undefined },
+    snapshots,
+    campaign,
+    brand,
+    creator: { id: s.creatorId, name: creator?.name ?? "Unknown creator", channel: creator?.channel ?? "" },
+    reported: snapshots.length ? reportedViews(snapshots) : 0,
+    eligible,
+    earningMinor: earningMinor(eligible, campaign.rateMinor),
+    currency: campaign.currency,
+  };
+}
+
+export type EnrichedCampaign = Awaited<ReturnType<typeof hydrate>>[number];
+export type EnrichedSubmission = EnrichedCampaign["submissions"][number];
+
+// ---------- Campaigns ----------
+
+export async function getCampaign(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return undefined; // not a uuid: avoid a Postgres cast error
+  const rows = await db.select().from(campaigns).where(eq(campaigns.id, id));
+  return (await hydrate(rows))[0];
+}
+
+/** What creators can browse: live and upcoming campaigns only. */
+export async function getMarketplace() {
+  const rows = await db
+    .select()
+    .from(campaigns)
+    .where(or(eq(campaigns.status, "Active"), eq(campaigns.status, "Scheduled")));
+  // Re-check with live status so a campaign past its end date drops out immediately.
+  return (await hydrate(rows)).filter((c) => c.status === "Active" || c.status === "Scheduled");
+}
+
+// ---------- Creator ----------
+
+export async function getJoinedCampaignIds(creatorId: string) {
+  const rows = await db
+    .select({ id: campaignJoins.campaignId })
+    .from(campaignJoins)
+    .where(eq(campaignJoins.creatorId, creatorId));
+  return new Set(rows.map((r) => r.id));
+}
+
+export async function getCreatorSubmissions(creatorId: string) {
+  const mine = await db
+    .selectDistinct({ id: videoSubmissions.campaignId })
+    .from(videoSubmissions)
+    .where(eq(videoSubmissions.creatorId, creatorId));
+  if (!mine.length) return [];
+  const rows = await db.select().from(campaigns).where(inArray(campaigns.id, mine.map((m) => m.id)));
+  return (await hydrate(rows))
+    .flatMap((c) => c.submissions)
+    .filter((s) => s.creatorId === creatorId)
+    .sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt));
+}
+
+export async function getWithdrawals(creatorId?: string) {
+  const rows = await db
+    .select()
+    .from(withdrawalRequests)
+    .where(creatorId ? eq(withdrawalRequests.creatorId, creatorId) : undefined)
+    .orderBy(desc(withdrawalRequests.requestedAt));
+  return rows.map((w) => ({ ...w, currency: w.currency as Currency, requestedAt: w.requestedAt.toISOString() }));
+}
+
+export type Wallet = {
+  currency: Currency;
+  estimated: number;
+  pending: number;
+  approved: number;
+  available: number;
+  withdrawn: number;
+  inFlight: number;
+};
+
+/** Per-currency balances. Only approved earnings minus withdrawals (paid or in progress) are available. */
+export async function getWallets(creatorId: string): Promise<Wallet[]> {
+  const [subs, ws] = await Promise.all([getCreatorSubmissions(creatorId), getWithdrawals(creatorId)]);
+  const currencies = [...new Set([...subs.map((s) => s.currency), ...ws.map((w) => w.currency)])];
+  return currencies.map((currency) => {
+    const mine = subs.filter((s) => s.currency === currency);
+    const total = (status: EarningStatus) =>
+      mine.filter((s) => s.earningStatus === status).reduce((t, s) => t + s.earningMinor, 0);
+    const live = ws.filter((w) => w.currency === currency && w.status !== "Rejected");
+    const withdrawn = live.filter((w) => w.status === "Paid").reduce((t, w) => t + w.amountMinor, 0);
+    const inFlight = live.filter((w) => w.status !== "Paid").reduce((t, w) => t + w.amountMinor, 0);
+    const approved = total("Approved");
+    return {
+      currency,
+      estimated: total("Estimated"),
+      pending: total("Pending"),
+      approved,
+      withdrawn,
+      inFlight,
+      available: Math.max(0, approved - withdrawn - inFlight),
+    };
+  });
+}
+
+// ---------- Brand ----------
+
+export async function getBrandCampaigns(brandId: string) {
+  const rows = await db.select().from(campaigns).where(eq(campaigns.brandId, brandId)).orderBy(desc(campaigns.createdAt));
+  return hydrate(rows);
+}
+
+// ---------- Admin ----------
+
+export async function getAdminOverview() {
+  const [all, [{ creators }], brandRows, subs, pendingWithdrawals] = await Promise.all([
+    db.select().from(campaigns).then(hydrate),
+    db.select({ creators: count() }).from(user).where(eq(user.role, "creator")),
+    db.select({ verification: brandProfiles.verification }).from(brandProfiles),
+    db.select().from(videoSubmissions),
+    db
+      .select()
+      .from(withdrawalRequests)
+      .where(or(eq(withdrawalRequests.status, "Pending"), eq(withdrawalRequests.status, "Processing"))),
+  ]);
+  const allSubs = all.flatMap((c) => c.submissions);
+  return {
+    creators,
+    brands: brandRows.length,
+    unverifiedBrands: brandRows.filter((b) => b.verification !== "Verified").length,
+    activeCampaigns: all.filter((c) => c.status === "Active").length,
+    pendingApprovals: all.filter((c) => c.status === "Pending approval"),
+    submissions: subs.length,
+    underReview: subs.filter((s) => s.status === "Under review").length,
+    syncErrors: allSubs.filter((s) => !s.sync.ok),
+    pendingWithdrawals,
+    // shortcut: fraud flags arrive with the fraud review queue in Phase 3.
+    fraudFlags: [] as { id: string; reason: string; submission: EnrichedSubmission }[],
+    campaigns: all,
+  };
+}
+
+export async function getAllWithdrawals() {
+  const rows = await db
+    .select({ w: withdrawalRequests, creatorName: user.name })
+    .from(withdrawalRequests)
+    .innerJoin(user, eq(user.id, withdrawalRequests.creatorId))
+    .orderBy(desc(withdrawalRequests.requestedAt));
+  return rows.map(({ w, creatorName }) => ({
+    ...w,
+    currency: w.currency as Currency,
+    requestedAt: w.requestedAt.toISOString(),
+    creator: { name: creatorName },
+  }));
+}
+
+// ---------- Settings ----------
+
+export async function getCreatorSettings(userId: string) {
+  const [row] = await db
+    .select({ u: user, p: schema.creatorProfiles })
+    .from(user)
+    .innerJoin(schema.creatorProfiles, eq(schema.creatorProfiles.userId, user.id))
+    .where(eq(user.id, userId));
+  return row;
+}
+
+export async function getBrandSettings(brandId: string, ownerId: string) {
+  const [row] = await db
+    .select({ u: user, b: brandProfiles })
+    .from(brandProfiles)
+    .innerJoin(user, eq(user.id, brandProfiles.ownerId))
+    .where(and(eq(brandProfiles.id, brandId), eq(brandProfiles.ownerId, ownerId)));
+  return row;
+}
