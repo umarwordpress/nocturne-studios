@@ -234,6 +234,18 @@ export const videoMetricSnapshots = pgTable(
 
 // ---------- Money ----------
 
+/** One payout account per creator. Admins send money to it by hand (see lib/payout.ts). */
+export const payoutAccounts = pgTable("payout_accounts", {
+  creatorId: text()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  method: text({ enum: ["Bank transfer", "JazzCash", "Easypaisa"] }).notNull(),
+  accountTitle: text().notNull(),
+  accountNumber: text().notNull(),
+  bankName: text(),
+  updatedAt: updatedAt(),
+});
+
 export const withdrawalRequests = pgTable(
   "withdrawal_requests",
   {
@@ -246,6 +258,11 @@ export const withdrawalRequests = pgTable(
     method: text().notNull(),
     status: text({ enum: ["Pending", "Approved", "Processing", "Paid", "Rejected"] }).notNull().default("Pending"),
     reference: text().notNull().unique(),
+    // Copy of the payout account at request time, so a later edit can't redirect this payment.
+    payout: jsonb().$type<{ method: string; accountTitle: string; accountNumber: string; bankName: string | null }>(),
+    adminNote: text(), // transfer ID when Paid, reason when Rejected
+    processedBy: text().references(() => user.id),
+    processedAt: timestamp({ withTimezone: true }),
     requestedAt: createdAt(),
     updatedAt: updatedAt(),
   },

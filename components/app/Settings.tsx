@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState, useSyncExternalStore } from "react";
+import { startTransition, useActionState, useId, useState, useSyncExternalStore } from "react";
 import type { ActionState } from "@/app/(app)/actions";
 import { setTheme, themeStore, type ThemePref } from "@/lib/theme";
 import styles from "./Settings.module.css";
@@ -73,16 +73,19 @@ export function ProfileForm({
       const err = validateField(f, values[f.key] ?? "");
       if (err) found[f.key] = err;
     }
+    // Submit by hand: a <form action> is reset by React after it runs, which snaps controlled selects to their first option.
+    e.preventDefault();
     setClientErrors(found);
     const first = Object.keys(found)[0];
-    if (first) {
-      e.preventDefault();
-      document.getElementById(`${id}-${first}`)?.focus();
+    if (first) document.getElementById(`${id}-${first}`)?.focus();
+    else {
+      const data = new FormData(e.currentTarget);
+      startTransition(() => run(data));
     }
   }
 
   return (
-    <form action={run} onSubmit={onSubmit} noValidate className={styles.form}>
+    <form onSubmit={onSubmit} noValidate className={styles.form}>
       <div className={styles.grid}>
         {fields.map((f) => {
           const err = errors[f.key];

@@ -83,7 +83,15 @@ lib/
 - Private or deleted videos and API errors are recorded on the video (`sync_error`) and retried next run.
 - Quota: 1 unit per 50 videos per run (default 10,000 units/day).
 
-Not built yet: payout methods and withdrawals, file uploads,
+## Payouts (manual)
+
+Creators save one payout account (bank transfer, JazzCash or Easypaisa) and request any approved
+balance above the minimum. Each request stores a copy of the account, so a later edit can't
+redirect it. An admin approves it at `/admin/withdrawals`, sends the money from the bank or wallet
+app, then marks it Paid with the transfer ID (or rejects it with a reason, which returns the
+balance). Every step is written to `audit_logs`.
+
+Not built yet: payment-provider payouts, admin approval of video earnings, file uploads,
 notifications, and the admin user/brand management screens.
 
 ## Contact form → CRM webhook

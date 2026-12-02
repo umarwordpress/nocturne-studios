@@ -5,9 +5,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { youtubeVideoId } from "@/lib/earnings";
+import { checkWithdrawal, parseMoneyToMinor, youtubeVideoId } from "@/lib/earnings";
+import { getWallets, MIN_WITHDRAWAL_MINOR } from "@/lib/data";
+import { validatePayout } from "@/lib/payout";
 import { syncVideos } from "@/lib/video-sync";
 import { liveStatus, toCampaignRow, validateCampaign, type CampaignValues } from "@/lib/campaign-schema";
 import { requireBrand, requireCreator, requireUser } from "@/lib/session";
@@ -90,6 +93,57 @@ export async function submitVideoAction(_: ActionState, form: FormData): Promise
       ? "Video submitted. Views are now being tracked."
       : "Video submitted, but we couldn't read it from YouTube yet. We'll keep retrying; make sure it's public.",
   };
+}
+
+export async function savePayoutAccountAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const { user } = await requireCreator();
+  const { account, fieldErrors } = validatePayout({
+    method: str(form, "method"),
+    accountTitle: str(form, "accountTitle"),
+    accountNumber: str(form, "accountNumber"),
+    bankName: str(form, "bankName"),
+  });
+  if (!account) return { fieldErrors };
+  await db
+    .insert(schema.payoutAccounts)
+    .values({ creatorId: user.id, ...account })
+    .onConflictDoUpdate({ target: schema.payoutAccounts.creatorId, set: account });
+  revalidatePath("/creator/withdrawals");
+  return { ok: "Payout account saved. New requests will be paid here." };
+}
+
+export async function requestWithdrawalAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const { user } = await requireCreator();
+  const currency = str(form, "currency");
+  const amountText = str(form, "amount");
+  const values = { currency, amount: amountText };
+  if (currency !== "USD" && currency !== "PKR") return { fieldErrors: { currency: "Choose a currency." }, values };
+  const amountMinor = parseMoneyToMinor(amountText);
+  if (amountMinor === null) return { fieldErrors: { amount: "Enter an amount like 2500 or 2500.50." }, values };
+
+  return db.transaction(async (tx) => {
+    // One request at a time per creator, so two quick submits can't both spend the same balance.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"withdraw:" + user.id}))`);
+    const account = await tx.query.payoutAccounts.findFirst({ where: eq(schema.payoutAccounts.creatorId, user.id) });
+    if (!account) return { error: "Add a payout account first.", values };
+    const available = (await getWallets(user.id)).find((w) => w.currency === currency)?.available ?? 0;
+    const problem = checkWithdrawal(amountMinor, available, MIN_WITHDRAWAL_MINOR[currency]);
+    if (problem) return { fieldErrors: { amount: problem }, values };
+
+    const reference = `WD-${randomBytes(4).toString("hex").toUpperCase()}`;
+    const { method, accountTitle, accountNumber, bankName } = account;
+    await tx.insert(schema.withdrawalRequests).values({
+      creatorId: user.id,
+      amountMinor,
+      currency,
+      method,
+      reference,
+      payout: { method, accountTitle, accountNumber, bankName },
+    });
+    revalidatePath("/creator", "layout");
+    revalidatePath("/admin", "layout");
+    return { ok: `Request ${reference} sent. We'll pay it to your ${method} account after review.` };
+  });
 }
 
 export async function updateCreatorProfileAction(_: ActionState, form: FormData): Promise<ActionState> {
@@ -256,6 +310,53 @@ export async function reviewCampaignAction(_: ActionState, form: FormData): Prom
   });
   revalidatePath("/admin", "layout");
   revalidatePath("/brand", "layout");
+  revalidatePath("/creator", "layout");
+  return result;
+}
+
+const NEXT_STATUS = { approve: "Approved", paid: "Paid", reject: "Rejected" } as const;
+const ALLOWED_FROM: Record<keyof typeof NEXT_STATUS, string[]> = {
+  approve: ["Pending"],
+  paid: ["Approved", "Processing"],
+  reject: ["Pending", "Approved", "Processing"],
+};
+
+/** Manual payouts: approve, then send the money outside the app, then mark Paid with the transfer ID. */
+export async function processWithdrawalAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await requireUser("admin");
+  const id = str(form, "withdrawalId");
+  const decision = str(form, "decision") as keyof typeof NEXT_STATUS;
+  const note = str(form, "note");
+  if (!isUuid(id)) return { error: "Request not found." };
+  if (!(decision in NEXT_STATUS)) return { error: "Choose an action." };
+  if (decision === "paid" && (note.length < 3 || note.length > 120)) {
+    return { fieldErrors: { note: "Enter the transfer or transaction ID from your bank or wallet." } };
+  }
+  if (decision === "reject" && (note.length < 10 || note.length > 1000)) {
+    return { fieldErrors: { note: "Give the creator a reason (10 characters minimum)." } };
+  }
+
+  const result = await db.transaction(async (tx) => {
+    const [w] = await tx.select().from(schema.withdrawalRequests).where(eq(schema.withdrawalRequests.id, id)).for("update");
+    if (!w || !ALLOWED_FROM[decision].includes(w.status)) return { error: "This request has already moved on. Refresh the page." };
+    const status = NEXT_STATUS[decision];
+    const now = new Date();
+    await tx
+      .update(schema.withdrawalRequests)
+      .set({ status, adminNote: note || w.adminNote, processedBy: admin.id, processedAt: now })
+      .where(eq(schema.withdrawalRequests.id, id));
+    await tx.insert(schema.auditLogs).values({
+      actorId: admin.id,
+      action: `withdrawal.${decision}`,
+      entityType: "withdrawal",
+      entityId: id,
+      reason: note || null,
+      before: { status: w.status },
+      after: { status, amountMinor: w.amountMinor, currency: w.currency },
+    });
+    return { ok: `${w.reference} is now ${status}.` };
+  });
+  revalidatePath("/admin", "layout");
   revalidatePath("/creator", "layout");
   return result;
 }

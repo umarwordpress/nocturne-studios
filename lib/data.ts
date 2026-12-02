@@ -188,6 +188,10 @@ export async function getWithdrawals(creatorId?: string) {
   return rows.map((w) => ({ ...w, currency: w.currency as Currency, requestedAt: w.requestedAt.toISOString() }));
 }
 
+export async function getPayoutAccount(creatorId: string) {
+  return db.query.payoutAccounts.findFirst({ where: eq(schema.payoutAccounts.creatorId, creatorId) });
+}
+
 export type Wallet = {
   currency: Currency;
   estimated: number;

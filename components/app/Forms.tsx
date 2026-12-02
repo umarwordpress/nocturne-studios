@@ -3,6 +3,8 @@
 import { useActionState, useId, useState, useTransition } from "react";
 import {
   joinCampaignAction,
+  processWithdrawalAction,
+  requestWithdrawalAction,
   reviewCampaignAction,
   submitDraftAction,
   submitVideoAction,
@@ -158,6 +160,117 @@ export function ReviewActions({ campaignId, subject }: { campaignId: string; sub
               {pending ? "Saving…" : "Approve"}
             </button>
             <button type="button" className="btn btn-secondary" onClick={() => setRejecting(true)}>
+              Reject…
+            </button>
+          </>
+        )}
+      </div>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function WithdrawalRequestForm({
+  wallets,
+}: {
+  wallets: { currency: "USD" | "PKR"; available: number; minimum: string; availableLabel: string }[];
+}) {
+  const id = useId();
+  const [state, run, pending] = useActionState(requestWithdrawalAction, null);
+  const fe = state?.fieldErrors ?? {};
+  const [currency, setCurrency] = useState(state?.values?.currency ?? wallets[0]?.currency);
+  const wallet = wallets.find((w) => w.currency === currency);
+
+  return (
+    <form action={run} className={styles.form}>
+      <div className={styles.row}>
+        <div className={styles.field}>
+          <label htmlFor={`${id}-c`}>Currency</label>
+          <select id={`${id}-c`} name="currency" className={styles.input} value={currency} onChange={(e) => setCurrency(e.target.value as "USD" | "PKR")}>
+            {wallets.map((w) => (
+              <option key={w.currency} value={w.currency}>
+                {w.currency}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className={`${styles.field} ${styles.grow}`}>
+          <label htmlFor={`${id}-a`}>Amount</label>
+          <input
+            id={`${id}-a`}
+            name="amount"
+            inputMode="decimal"
+            required
+            defaultValue={state?.values?.amount}
+            className={styles.input}
+            aria-invalid={Boolean(fe.amount)}
+            aria-describedby={`${id}-msg`}
+          />
+        </div>
+        <button type="submit" className={`btn btn-primary ${styles.submit}`} disabled={pending}>
+          {pending ? "Sending…" : "Request withdrawal"}
+        </button>
+      </div>
+      <p id={`${id}-msg`} className={fe.amount || fe.currency ? styles.error : styles.hint}>
+        {fe.amount ?? fe.currency ?? (wallet ? `Available: ${wallet.availableLabel}. Minimum: ${wallet.minimum}.` : "")}
+      </p>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function WithdrawalAdminActions({ withdrawalId, status, subject }: { withdrawalId: string; status: string; subject: string }) {
+  const id = useId();
+  const [state, run, pending] = useActionState(processWithdrawalAction, null);
+  const [mode, setMode] = useState<"paid" | "reject" | null>(null);
+
+  if (state?.ok) return <Result state={state} />;
+
+  return (
+    <form action={run} className={`${styles.form} ${styles.review}`}>
+      <input type="hidden" name="withdrawalId" value={withdrawalId} />
+      {mode && (
+        <div className={styles.field}>
+          <label htmlFor={`${id}-n`}>
+            {mode === "paid" ? `Transfer / transaction ID for ${subject}` : `Reason for rejecting ${subject}`}
+          </label>
+          <input
+            id={`${id}-n`}
+            name="note"
+            required
+            className={styles.input}
+            aria-invalid={Boolean(state?.fieldErrors?.note)}
+            aria-describedby={state?.fieldErrors?.note ? `${id}-e` : undefined}
+          />
+          {state?.fieldErrors?.note && (
+            <p id={`${id}-e`} className={styles.error}>
+              {state.fieldErrors.note}
+            </p>
+          )}
+        </div>
+      )}
+      <div className="btn-row">
+        {mode ? (
+          <>
+            <button type="submit" name="decision" value={mode} className="btn btn-primary" disabled={pending}>
+              {pending ? "Saving…" : mode === "paid" ? "Confirm paid" : "Confirm rejection"}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setMode(null)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            {status === "Pending" ? (
+              <button type="submit" name="decision" value="approve" className="btn btn-primary" disabled={pending}>
+                {pending ? "Saving…" : "Approve"}
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary" onClick={() => setMode("paid")}>
+                Mark paid…
+              </button>
+            )}
+            <button type="button" className="btn btn-secondary" onClick={() => setMode("reject")}>
               Reject…
             </button>
           </>
