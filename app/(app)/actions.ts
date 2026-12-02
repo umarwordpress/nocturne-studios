@@ -8,7 +8,8 @@ import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { checkWithdrawal, parseMoneyToMinor, youtubeVideoId } from "@/lib/earnings";
+import { checkWithdrawal, parseMoneyToMinor } from "@/lib/earnings";
+import { imageType, isManual, MAX_PROOF_BYTES, parseVideoUrl, parseViews } from "@/lib/platforms";
 import { getWallets, MIN_WITHDRAWAL_MINOR } from "@/lib/data";
 import { validatePayout } from "@/lib/payout";
 import { syncVideos } from "@/lib/video-sync";
@@ -53,46 +54,96 @@ export async function joinCampaignAction(campaignId: string): Promise<ActionStat
   return { ok: "You've joined. Publish your video, then submit its link." };
 }
 
+/** Reads the views + screenshot pair that manual platforms need. */
+async function readViewReport(form: FormData) {
+  const views = parseViews(str(form, "views"));
+  const file = form.get("proof");
+  const fe: Record<string, string> = {};
+  if (views === null) fe.views = "Enter the view count shown in your insights, e.g. 12500.";
+  let proof: Buffer | null = null;
+  let proofType: string | null = null;
+  if (!(file instanceof File) || file.size === 0) fe.proof = "Attach a screenshot of the video's insights showing the views.";
+  else if (file.size > MAX_PROOF_BYTES) fe.proof = "The screenshot must be 3 MB or smaller.";
+  else {
+    proof = Buffer.from(await file.arrayBuffer());
+    proofType = imageType(proof);
+    if (!proofType) fe.proof = "Upload a PNG, JPEG or WebP screenshot.";
+  }
+  return Object.keys(fe).length ? { fieldErrors: fe } : { report: { views: views!, proof: proof!, proofType: proofType! } };
+}
+
 export async function submitVideoAction(_: ActionState, form: FormData): Promise<ActionState> {
   const { user } = await requireCreator();
   const campaignId = str(form, "campaignId");
-  const url = str(form, "url");
-  const videoId = youtubeVideoId(url);
-  const values = { campaignId, url };
+  const values = { campaignId, url: str(form, "url"), views: str(form, "views") };
   if (!isUuid(campaignId)) return { fieldErrors: { campaignId: "Choose a campaign." }, values };
-  if (!videoId) return { fieldErrors: { url: "Paste a YouTube video link, for example https://youtu.be/…" }, values };
+  const video = parseVideoUrl(values.url);
+  if ("error" in video) return { fieldErrors: { url: video.error }, values };
 
   const c = await db.query.campaigns.findFirst({ where: eq(schema.campaigns.id, campaignId) });
   if (!c || liveStatus(c) !== "Active") return { error: "This campaign isn't accepting videos.", values };
+  if (!c.platforms.includes(video.platform)) {
+    return { fieldErrors: { url: `This campaign accepts ${c.platforms.join(", ")} videos only.` }, values };
+  }
   const joined = await db.query.campaignJoins.findFirst({
     where: and(eq(schema.campaignJoins.campaignId, campaignId), eq(schema.campaignJoins.creatorId, user.id)),
   });
   if (!joined) return { error: "Join the campaign before submitting a video.", values };
 
+  // Manual platforms need the starting view count now: it is the baseline earnings are measured from.
+  const manual = isManual(video.platform);
+  const read = manual ? await readViewReport(form) : null;
+  if (read?.fieldErrors) return { fieldErrors: read.fieldErrors, values };
+
   let submissionId: string;
   try {
-    [{ id: submissionId }] = await db.insert(schema.videoSubmissions).values({
-      campaignId,
-      creatorId: user.id,
-      platform: "YouTube",
-      videoId,
-      url: `https://www.youtube.com/watch?v=${videoId}`,
-      status: "Under review",
-      syncOk: true,
-    }).returning({ id: schema.videoSubmissions.id });
+    submissionId = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(schema.videoSubmissions)
+        .values({ campaignId, creatorId: user.id, ...video, status: "Under review", syncOk: true })
+        .returning({ id: schema.videoSubmissions.id });
+      if (read?.report) await tx.insert(schema.viewReports).values({ submissionId: row.id, ...read.report });
+      return row.id;
+    });
   } catch (e) {
     // Unique index on (platform, video_id): one video can earn from one campaign only.
     if (isUniqueViolation(e)) return { fieldErrors: { url: "This video has already been submitted." }, values };
     throw e;
   }
+  revalidatePath("/creator", "layout");
+  revalidatePath("/admin", "layout");
+  if (manual) return { ok: "Video submitted. We'll verify your starting views from the screenshot." };
+
   // Baseline reading: only views gained after submission count. A failure is recorded on the row and retried by the cron.
   const sync = await syncVideos([submissionId]);
-  revalidatePath("/creator", "layout");
   return {
     ok: sync.synced
       ? "Video submitted. Views are now being tracked."
       : "Video submitted, but we couldn't read it from YouTube yet. We'll keep retrying; make sure it's public.",
   };
+}
+
+export async function submitViewReportAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const { user } = await requireCreator();
+  const submissionId = str(form, "submissionId");
+  const values = { submissionId, views: str(form, "views") };
+  if (!isUuid(submissionId)) return { fieldErrors: { submissionId: "Choose a video." }, values };
+  const [row] = await db
+    .select({ s: schema.videoSubmissions, endsAt: schema.campaigns.endsAt })
+    .from(schema.videoSubmissions)
+    .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.videoSubmissions.campaignId))
+    .where(and(eq(schema.videoSubmissions.id, submissionId), eq(schema.videoSubmissions.creatorId, user.id)));
+  if (!row || !isManual(row.s.platform)) return { fieldErrors: { submissionId: "Choose one of your videos." }, values };
+  if (row.s.status === "Rejected" || row.s.status === "Final") return { error: "This video is no longer being tracked.", values };
+  // Readings after the campaign ends never count (lib/earnings.ts), so don't collect them.
+  if (row.endsAt.getTime() <= Date.now()) return { error: "This campaign has ended, so new view counts can't be added.", values };
+
+  const read = await readViewReport(form);
+  if (read.fieldErrors) return { fieldErrors: read.fieldErrors, values };
+  await db.insert(schema.viewReports).values({ submissionId, ...read.report });
+  revalidatePath("/creator/videos");
+  revalidatePath("/admin", "layout");
+  return { ok: "Views sent for verification. They'll count once our team checks the screenshot." };
 }
 
 export async function savePayoutAccountAction(_: ActionState, form: FormData): Promise<ActionState> {
@@ -189,6 +240,7 @@ function campaignValues(form: FormData): CampaignValues {
     eligibility: String(form.get("eligibility") ?? ""),
     guidelines: String(form.get("guidelines") ?? ""),
     prohibited: String(form.get("prohibited") ?? ""),
+    platforms: form.getAll("platforms").map(String),
   };
 }
 
@@ -355,6 +407,55 @@ export async function processWithdrawalAction(_: ActionState, form: FormData): P
       after: { status, amountMinor: w.amountMinor, currency: w.currency },
     });
     return { ok: `${w.reference} is now ${status}.` };
+  });
+  revalidatePath("/admin", "layout");
+  revalidatePath("/creator", "layout");
+  return result;
+}
+
+export async function reviewViewReportAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await requireUser("admin");
+  const reportId = str(form, "reportId");
+  const decision = str(form, "decision");
+  const reason = str(form, "reason");
+  if (!isUuid(reportId)) return { error: "Report not found." };
+  if (decision !== "approve" && decision !== "reject") return { error: "Choose approve or reject." };
+  if (decision === "reject" && (reason.length < 10 || reason.length > 1000)) {
+    return { fieldErrors: { reason: "Tell the creator what's wrong (10 characters minimum)." } };
+  }
+
+  const result = await db.transaction(async (tx) => {
+    const [r] = await tx.select().from(schema.viewReports).where(eq(schema.viewReports.id, reportId)).for("update");
+    if (!r || r.status !== "Pending") return { error: "This report has already been reviewed. Refresh the page." };
+    const now = new Date();
+    const status = decision === "approve" ? "Approved" : "Rejected";
+    await tx
+      .update(schema.viewReports)
+      .set({ status, reason: reason || null, reviewedBy: admin.id, reviewedAt: now })
+      .where(eq(schema.viewReports.id, reportId));
+    if (decision === "approve") {
+      // Dated when the creator reported it, so the campaign cut-off applies to when the views existed.
+      await tx.insert(schema.videoMetricSnapshots).values({ submissionId: r.submissionId, at: r.submittedAt, views: r.views });
+      await tx
+        .update(schema.videoSubmissions)
+        .set({ lastSyncAt: now, syncOk: true, syncError: null })
+        .where(eq(schema.videoSubmissions.id, r.submissionId));
+    } else {
+      await tx
+        .update(schema.videoSubmissions)
+        .set({ syncOk: false, syncError: `View report rejected: ${reason}` })
+        .where(eq(schema.videoSubmissions.id, r.submissionId));
+    }
+    await tx.insert(schema.auditLogs).values({
+      actorId: admin.id,
+      action: `view_report.${decision}`,
+      entityType: "view_report",
+      entityId: reportId,
+      reason: reason || null,
+      before: { status: r.status },
+      after: { status, views: r.views, submissionId: r.submissionId },
+    });
+    return { ok: decision === "approve" ? `Approved ${r.views.toLocaleString("en-US")} views.` : "Rejected. The creator can see your reason." };
   });
   revalidatePath("/admin", "layout");
   revalidatePath("/creator", "layout");

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { YouTubeIcon } from "@/components/Icons";
+import { PlatformIcon } from "@/components/Icons";
 import type { EnrichedCampaign } from "@/lib/data";
 import { formatDate, formatMoney } from "@/lib/format";
 import { BrandMark } from "./ui";
@@ -34,7 +34,9 @@ export default function CampaignCard({ campaign: c, joined }: { campaign: Enrich
 
       <div className={styles.bottom}>
         <div className={styles.platforms}>
-          {c.platforms.includes("YouTube") && <YouTubeIcon size={20} />}
+          {c.platforms.map((p) => (
+            <PlatformIcon key={p} platform={p} size={20} />
+          ))}
           <span className={styles.budget}>{100 - usedPct}% budget left</span>
         </div>
         <div className={styles.rate}>

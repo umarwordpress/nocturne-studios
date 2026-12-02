@@ -3,6 +3,7 @@
 
 import { parseMoneyToMinor } from "./earnings.ts";
 import type { Currency } from "./format";
+import { platforms, type Platform } from "./platforms.ts";
 
 // shortcut: duration limits are hard-coded; move to admin Platform Settings in Phase 3.
 export const MIN_DAYS = 1;
@@ -20,6 +21,7 @@ export type CampaignValues = {
   eligibility: string; // one rule per line
   guidelines: string;
   prohibited: string;
+  platforms: string[];
 };
 export type CampaignErrors = Partial<Record<keyof CampaignValues, string>>;
 
@@ -35,6 +37,7 @@ export const emptyCampaign: CampaignValues = {
   eligibility: "Only views after the video is submitted count",
   guidelines: "",
   prohibited: "",
+  platforms: ["YouTube"],
 };
 
 /** datetime-local value ("2026-12-05T18:00") interpreted as Asia/Karachi (UTC+5, no DST). */
@@ -70,6 +73,9 @@ export function validateCampaign(v: CampaignValues, now: number): CampaignErrors
     const days = (end - start) / 86_400_000;
     if (days < MIN_DAYS || days > MAX_DAYS) e.endsAt = `Campaigns run between ${MIN_DAYS} and ${MAX_DAYS} days.`;
   }
+  if (!v.platforms.length || !v.platforms.every((p) => (platforms as readonly string[]).includes(p))) {
+    e.platforms = "Choose at least one platform.";
+  }
   if (!lines(v.guidelines).length) e.guidelines = "List at least one content requirement.";
   return e;
 }
@@ -88,6 +94,8 @@ export function toCampaignRow(v: CampaignValues) {
     eligibility: lines(v.eligibility),
     guidelines: lines(v.guidelines),
     prohibited: lines(v.prohibited),
+    // Kept in the canonical order so lists and icons always read the same way.
+    platforms: platforms.filter((p) => v.platforms.includes(p)) as Platform[],
   };
 }
 

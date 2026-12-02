@@ -115,7 +115,7 @@ function toSubmission(
     id: s.id,
     campaignId: s.campaignId,
     creatorId: s.creatorId,
-    title: s.title ?? "Untitled video",
+    title: s.title ?? `${s.platform} video`,
     platform: s.platform,
     videoId: s.videoId,
     url: s.url,
@@ -190,6 +190,66 @@ export async function getWithdrawals(creatorId?: string) {
 
 export async function getPayoutAccount(creatorId: string) {
   return db.query.payoutAccounts.findFirst({ where: eq(schema.payoutAccounts.creatorId, creatorId) });
+}
+
+/** Latest view report per manual-platform submission, for the creator's videos table. */
+export async function getLatestViewReports(creatorId: string) {
+  const rows = await db
+    .select({
+      id: schema.viewReports.id,
+      submissionId: schema.viewReports.submissionId,
+      views: schema.viewReports.views,
+      status: schema.viewReports.status,
+      reason: schema.viewReports.reason,
+      submittedAt: schema.viewReports.submittedAt,
+    })
+    .from(schema.viewReports)
+    .innerJoin(videoSubmissions, eq(videoSubmissions.id, schema.viewReports.submissionId))
+    .where(eq(videoSubmissions.creatorId, creatorId))
+    .orderBy(desc(schema.viewReports.submittedAt));
+  const latest = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) if (!latest.has(r.submissionId)) latest.set(r.submissionId, r);
+  return latest;
+}
+
+/** Reports waiting for an admin, with what's needed to judge them. Never loads the screenshot bytes. */
+export async function getPendingViewReports() {
+  const rows = await db
+    .select({
+      id: schema.viewReports.id,
+      views: schema.viewReports.views,
+      submittedAt: schema.viewReports.submittedAt,
+      submissionId: videoSubmissions.id,
+      platform: videoSubmissions.platform,
+      url: videoSubmissions.url,
+      videoSubmittedAt: videoSubmissions.submittedAt,
+      campaign: campaigns.title,
+      creator: user.name,
+    })
+    .from(schema.viewReports)
+    .innerJoin(videoSubmissions, eq(videoSubmissions.id, schema.viewReports.submissionId))
+    .innerJoin(campaigns, eq(campaigns.id, videoSubmissions.campaignId))
+    .innerJoin(user, eq(user.id, videoSubmissions.creatorId))
+    .where(eq(schema.viewReports.status, "Pending"))
+    .orderBy(schema.viewReports.submittedAt);
+  const ids = [...new Set(rows.map((r) => r.submissionId))];
+  const snaps = ids.length
+    ? await db
+        .select()
+        .from(videoMetricSnapshots)
+        .where(inArray(videoMetricSnapshots.submissionId, ids))
+        .orderBy(desc(videoMetricSnapshots.at))
+    : [];
+  return rows.map((r) => {
+    const mine = snaps.filter((s) => s.submissionId === r.submissionId);
+    return {
+      ...r,
+      submittedAt: r.submittedAt.toISOString(),
+      videoSubmittedAt: r.videoSubmittedAt.toISOString(),
+      isBaseline: mine.length === 0,
+      lastVerified: mine[0] ? { views: mine[0].views, at: mine[0].at.toISOString() } : null,
+    };
+  });
 }
 
 export type Wallet = {

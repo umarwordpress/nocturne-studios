@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Icon, YouTubeIcon, type IconName } from "@/components/Icons";
+import { Icon, PlatformIcon, type IconName } from "@/components/Icons";
+import { isManual } from "@/lib/platforms";
 import { JoinCampaignButton } from "@/components/app/Forms";
 import { BrandMark, Meter } from "@/components/app/ui";
 import { getCampaign, getJoinedCampaignIds } from "@/lib/data";
@@ -25,6 +26,15 @@ export default async function CampaignDetail({ id, inModal = false }: { id: stri
       title: "Submit as soon as you post",
       body: "We record your video's view count when you submit it. Only views gained after that count.",
     },
+    ...(c.platforms.some(isManual)
+      ? [
+          {
+            icon: "chart" as IconName,
+            title: "TikTok, Instagram and Facebook views",
+            body: "These platforms don't share view counts with us. Add your views with an insights screenshot when you submit, and again before the campaign ends; our team verifies each one.",
+          },
+        ]
+      : []),
     {
       icon: "review",
       title: "Post review",
@@ -70,8 +80,10 @@ export default async function CampaignDetail({ id, inModal = false }: { id: stri
         </div>
         <div>
           <dt>Platforms</dt>
-          <dd>
-            <YouTubeIcon size={22} />
+          <dd style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+            {c.platforms.map((p) => (
+              <PlatformIcon key={p} platform={p} size={22} />
+            ))}
           </dd>
         </div>
         <div>
@@ -88,16 +100,22 @@ export default async function CampaignDetail({ id, inModal = false }: { id: stri
       <section className={styles.section}>
         <h2>Rates by platform</h2>
         <div className={styles.rates}>
-          <div className={styles.rateCard}>
-            <span className={styles.rateHead}>
-              <YouTubeIcon size={16} /> YouTube
-            </span>
-            <span className={`${styles.rateValue} num`}>{formatMoney(c.rateMinor, c.currency)} / 1K</span>
-            <span className={styles.small}>
-              {formatMoney(c.remainingBudget, c.currency)} of {formatMoney(c.budgetMinor, c.currency)} available
-            </span>
-            <Meter value={c.estimatedSpend} max={c.budgetMinor} label="Budget used" />
-          </div>
+          {c.platforms.map((p) => (
+            <div key={p} className={styles.rateCard}>
+              <span className={styles.rateHead}>
+                <PlatformIcon platform={p} size={16} /> {p}
+              </span>
+              <span className={`${styles.rateValue} num`}>{formatMoney(c.rateMinor, c.currency)} / 1K</span>
+              <span className={styles.small}>{isManual(p) ? "Views verified from insights" : "Views tracked automatically"}</span>
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: 12 }}>
+          <span className={styles.small}>
+            {formatMoney(c.remainingBudget, c.currency)} of {formatMoney(c.budgetMinor, c.currency)} budget available, shared
+            across platforms
+          </span>
+          <Meter value={c.estimatedSpend} max={c.budgetMinor} label="Budget used" />
         </div>
       </section>
 

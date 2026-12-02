@@ -18,6 +18,7 @@ export async function syncVideos(onlyIds?: string[]) {
     .innerJoin(campaigns, eq(campaigns.id, subs.campaignId))
     .where(
       and(
+        eq(subs.platform, "YouTube"), // other platforms are verified by hand (lib/platforms.ts)
         inArray(subs.status, ["Tracking", "Under review"]),
         // Readings after the campaign ends never count, so stop syncing then.
         gt(campaigns.endsAt, now),

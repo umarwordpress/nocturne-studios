@@ -4,6 +4,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  customType,
   boolean,
   check,
   index,
@@ -16,6 +17,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 const updatedAt = () =>
@@ -196,7 +199,7 @@ export const videoSubmissions = pgTable(
     creatorId: text()
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
-    platform: text({ enum: ["YouTube"] }).notNull(),
+    platform: text({ enum: ["YouTube", "TikTok", "Instagram", "Facebook"] }).notNull(),
     videoId: text().notNull(),
     url: text().notNull(),
     title: text(),
@@ -230,6 +233,30 @@ export const videoMetricSnapshots = pgTable(
     views: bigint({ mode: "number" }).notNull(),
   },
   (t) => [index().on(t.submissionId, t.at)],
+);
+
+/**
+ * Creator-reported views for platforms without a public API (see lib/platforms.ts).
+ * An approved report becomes a metric snapshot dated when it was submitted.
+ */
+export const viewReports = pgTable(
+  "view_reports",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    submissionId: uuid()
+      .notNull()
+      .references(() => videoSubmissions.id, { onDelete: "cascade" }),
+    views: bigint({ mode: "number" }).notNull(),
+    // shortcut: screenshots live in Postgres (3 MB cap); move to object storage when volume grows.
+    proof: bytea().notNull(),
+    proofType: text().notNull(),
+    status: text({ enum: ["Pending", "Approved", "Rejected"] }).notNull().default("Pending"),
+    reason: text(),
+    reviewedBy: text().references(() => user.id),
+    reviewedAt: timestamp({ withTimezone: true }),
+    submittedAt: createdAt(),
+  },
+  (t) => [index().on(t.submissionId), index().on(t.status), check("view_reports_views_nonneg", sql`${t.views} >= 0`)],
 );
 
 // ---------- Money ----------

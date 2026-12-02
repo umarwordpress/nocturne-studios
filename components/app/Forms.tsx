@@ -1,15 +1,18 @@
 "use client";
 
-import { useActionState, useId, useState, useTransition } from "react";
+import { startTransition, useActionState, useId, useState, useTransition } from "react";
 import {
   joinCampaignAction,
   processWithdrawalAction,
   requestWithdrawalAction,
+  reviewViewReportAction,
+  submitViewReportAction,
   reviewCampaignAction,
   submitDraftAction,
   submitVideoAction,
   type ActionState,
 } from "@/app/(app)/actions";
+import { isManual, parseVideoUrl } from "@/lib/platforms";
 import styles from "./Forms.module.css";
 
 function Result({ state }: { state: ActionState }) {
@@ -57,17 +60,75 @@ export function SubmitDraftButton({ campaignId }: { campaignId: string }) {
   return <ActionButton run={() => submitDraftAction(campaignId)} label="Submit for approval" pendingLabel="Submitting…" />;
 }
 
-export function SubmitVideoForm({ campaigns }: { campaigns: { id: string; title: string }[] }) {
+/** Views + screenshot inputs shared by the submit form and the update-views form. */
+function ViewProofFields({ id, fe, defaultViews }: { id: string; fe: Record<string, string>; defaultViews?: string }) {
+  return (
+    <div className={styles.row}>
+      <div className={styles.field}>
+        <label htmlFor={`${id}-v`}>Current views</label>
+        <input
+          id={`${id}-v`}
+          name="views"
+          inputMode="numeric"
+          required
+          defaultValue={defaultViews}
+          className={`${styles.input} num`}
+          aria-invalid={Boolean(fe.views)}
+          aria-describedby={`${id}-v-msg`}
+        />
+        <p id={`${id}-v-msg`} className={fe.views ? styles.error : styles.hint}>
+          {fe.views ?? "Exactly as shown in your insights."}
+        </p>
+      </div>
+      <div className={`${styles.field} ${styles.grow}`}>
+        <label htmlFor={`${id}-p`}>Insights screenshot</label>
+        <input
+          id={`${id}-p`}
+          name="proof"
+          type="file"
+          required
+          accept="image/png,image/jpeg,image/webp"
+          className={styles.input}
+          aria-invalid={Boolean(fe.proof)}
+          aria-describedby={`${id}-p-msg`}
+        />
+        <p id={`${id}-p-msg`} className={fe.proof ? styles.error : styles.hint}>
+          {fe.proof ?? "PNG, JPEG or WebP, up to 3 MB. The view count and video must be visible."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function SubmitVideoForm({ campaigns }: { campaigns: { id: string; title: string; platforms: string[] }[] }) {
   const id = useId();
   const [state, run, pending] = useActionState(submitVideoAction, null);
   const fe = state?.fieldErrors ?? {};
+  const [url, setUrl] = useState(state?.values?.url ?? "");
+  const [campaignId, setCampaignId] = useState(state?.values?.campaignId ?? campaigns[0]?.id);
+  const parsed = url ? parseVideoUrl(url) : null;
+  const manual = parsed && !("error" in parsed) && isManual(parsed.platform);
+  const accepts = campaigns.find((c) => c.id === campaignId)?.platforms ?? [];
+  // After a successful submit, clear the link for the next video (state derived during render, not in an effect).
+  const [handled, setHandled] = useState<ActionState>(null);
+  if (state?.ok && state !== handled) {
+    setHandled(state);
+    setUrl("");
+  }
 
   if (!campaigns.length) {
     return <p className={styles.hint}>Join an active campaign to submit a video.</p>;
   }
 
+  // Submit by hand so React doesn't reset the form: a failed submit keeps the link and campaign as typed.
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    startTransition(() => run(data));
+  }
+
   return (
-    <form action={run} className={styles.form}>
+    <form onSubmit={onSubmit} className={styles.form}>
       <div className={styles.row}>
         <div className={styles.field}>
           <label htmlFor={`${id}-c`}>Campaign</label>
@@ -76,7 +137,8 @@ export function SubmitVideoForm({ campaigns }: { campaigns: { id: string; title:
             name="campaignId"
             className={styles.input}
             aria-invalid={Boolean(fe.campaignId)}
-            defaultValue={state?.values?.campaignId}
+            value={campaignId}
+            onChange={(e) => setCampaignId(e.target.value)}
           >
             {campaigns.map((c) => (
               <option key={c.id} value={c.id}>
@@ -86,29 +148,129 @@ export function SubmitVideoForm({ campaigns }: { campaigns: { id: string; title:
           </select>
         </div>
         <div className={`${styles.field} ${styles.grow}`}>
-          <label htmlFor={`${id}-u`}>YouTube video link</label>
+          <label htmlFor={`${id}-u`}>Video link</label>
           <input
             id={`${id}-u`}
             name="url"
             type="url"
             inputMode="url"
             required
-            placeholder="https://www.youtube.com/watch?v=…"
-            defaultValue={state?.values?.url}
+            placeholder="https://…"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
             className={styles.input}
             aria-invalid={Boolean(fe.url)}
             aria-describedby={`${id}-msg`}
           />
         </div>
-        <button type="submit" className={`btn btn-primary ${styles.submit}`} disabled={pending}>
-          {pending ? "Submitting…" : "Submit video"}
-        </button>
+        {!manual && (
+          <button type="submit" className={`btn btn-primary ${styles.submit}`} disabled={pending}>
+            {pending ? "Submitting…" : "Submit video"}
+          </button>
+        )}
       </div>
       <p id={`${id}-msg`} className={fe.url || fe.campaignId ? styles.error : styles.hint}>
         {fe.url ??
           fe.campaignId ??
-          "The video must be public, on your own channel, and follow the brief. Only views after you submit count."}
+          `This campaign accepts ${accepts.join(", ")}. The video must be public, on your own account, and follow the brief. Only views after you submit count.`}
       </p>
+      {manual && (
+        <>
+          <p className={styles.hint}>
+            {parsed.platform} doesn&apos;t share view counts with us automatically. Add your current views and a screenshot of
+            the video&apos;s insights; this is the starting point your earnings are measured from.
+          </p>
+          <ViewProofFields id={id} fe={fe} defaultViews={state?.values?.views} />
+          <div>
+            <button type="submit" className="btn btn-primary" disabled={pending}>
+              {pending ? "Submitting…" : "Submit video"}
+            </button>
+          </div>
+        </>
+      )}
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function ViewReportForm({ videos }: { videos: { id: string; label: string }[] }) {
+  const id = useId();
+  const [state, run, pending] = useActionState(submitViewReportAction, null);
+  const fe = state?.fieldErrors ?? {};
+
+  return (
+    <form action={run} className={styles.form} key={state?.ok}>
+      <div className={styles.field}>
+        <label htmlFor={`${id}-s`}>Video</label>
+        <select id={`${id}-s`} name="submissionId" className={styles.input} defaultValue={state?.values?.submissionId} aria-invalid={Boolean(fe.submissionId)}>
+          {videos.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.label}
+            </option>
+          ))}
+        </select>
+        {fe.submissionId && <p className={styles.error}>{fe.submissionId}</p>}
+      </div>
+      <ViewProofFields id={id} fe={fe} />
+      <div>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
+          {pending ? "Sending…" : "Send for verification"}
+        </button>
+      </div>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function ViewReportReview({ reportId }: { reportId: string }) {
+  const id = useId();
+  const [state, run, pending] = useActionState(reviewViewReportAction, null);
+  const [rejecting, setRejecting] = useState(false);
+
+  if (state?.ok) return <Result state={state} />;
+
+  return (
+    <form action={run} className={`${styles.form} ${styles.review}`}>
+      <input type="hidden" name="reportId" value={reportId} />
+      {rejecting && (
+        <div className={styles.field}>
+          <label htmlFor={`${id}-r`}>Reason (the creator sees this)</label>
+          <input
+            id={`${id}-r`}
+            name="reason"
+            required
+            className={styles.input}
+            aria-invalid={Boolean(state?.fieldErrors?.reason)}
+            aria-describedby={state?.fieldErrors?.reason ? `${id}-e` : undefined}
+          />
+          {state?.fieldErrors?.reason && (
+            <p id={`${id}-e`} className={styles.error}>
+              {state.fieldErrors.reason}
+            </p>
+          )}
+        </div>
+      )}
+      <div className="btn-row">
+        {rejecting ? (
+          <>
+            <button type="submit" name="decision" value="reject" className="btn btn-primary" disabled={pending}>
+              {pending ? "Saving…" : "Confirm rejection"}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setRejecting(false)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="submit" name="decision" value="approve" className="btn btn-primary" disabled={pending}>
+              {pending ? "Saving…" : "Approve views"}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setRejecting(true)}>
+              Reject…
+            </button>
+          </>
+        )}
+      </div>
       <Result state={state} />
     </form>
   );

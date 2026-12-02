@@ -83,6 +83,14 @@ lib/
 - Private or deleted videos and API errors are recorded on the video (`sync_error`) and retried next run.
 - Quota: 1 unit per 50 videos per run (default 10,000 units/day).
 
+## Platforms
+
+Campaigns choose any of YouTube, TikTok, Instagram and Facebook (one rate for all). YouTube views
+sync automatically. The others don't expose views to third parties, so creators send their views
+with an insights screenshot (`view_reports`), and an admin verifies them at `/admin/views`; an
+approved report becomes a metric snapshot. The first report is the baseline. To move a platform to
+automatic sync later, add its OAuth flow and drop it from `isManual` in `lib/platforms.ts`.
+
 ## Payouts (manual)
 
 Creators save one payout account (bank transfer, JazzCash or Easypaisa) and request any approved

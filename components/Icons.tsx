@@ -30,6 +30,46 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
 }
 
 /** Platform glyph (filled), used on campaign cards and in tables. */
+export function TikTokIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" role="img" aria-label="TikTok">
+      <path
+        d="M13.2 2.5c.3 2 1.6 3.3 3.6 3.5v2.6c-1.3 0-2.5-.4-3.6-1.1v5.3a4.6 4.6 0 1 1-4.6-4.6c.3 0 .5 0 .8.1v2.7a2 2 0 1 0 1.2 1.8V2.5z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+export function InstagramIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" role="img" aria-label="Instagram">
+      <rect x="2.5" y="2.5" width="15" height="15" rx="4.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="14.4" cy="5.6" r="1.1" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function FacebookIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" role="img" aria-label="Facebook">
+      <circle cx="10" cy="10" r="8.5" fill="currentColor" />
+      <path
+        d="M11 18.4v-5.9h2l.3-2.4H11V8.6c0-.7.2-1.2 1.2-1.2h1.2V5.3a16 16 0 0 0-1.8-.1c-1.8 0-3 1.1-3 3.1v1.8h-2v2.4h2v5.9z"
+        fill="var(--white, #fff)"
+      />
+    </svg>
+  );
+}
+
+const platformIcons = { YouTube: YouTubeIcon, TikTok: TikTokIcon, Instagram: InstagramIcon, Facebook: FacebookIcon };
+
+export function PlatformIcon({ platform, size = 18 }: { platform: string; size?: number }) {
+  const I = platformIcons[platform as keyof typeof platformIcons];
+  return I ? <I size={size} /> : null;
+}
+
 export function YouTubeIcon({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" role="img" aria-label="YouTube">

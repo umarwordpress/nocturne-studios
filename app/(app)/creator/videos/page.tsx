@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { SubmitVideoForm } from "@/components/app/Forms";
+import { PlatformIcon } from "@/components/Icons";
+import { SubmitVideoForm, ViewReportForm } from "@/components/app/Forms";
 import { Badge, Callout, EmptyState, Money, PageHeader, Panel, Segmented, Table, ui } from "@/components/app/ui";
-import { getCreatorSubmissions, getMarketplace, getJoinedCampaignIds } from "@/lib/data";
+import { getCreatorSubmissions, getJoinedCampaignIds, getLatestViewReports, getMarketplace } from "@/lib/data";
+import { isManual } from "@/lib/platforms";
 import { requireCreator } from "@/lib/session";
 import { formatDateTime, formatNumber } from "@/lib/format";
 
@@ -12,14 +14,17 @@ const isLive = (status: string) => status === "Tracking" || status === "Under re
 export default async function MyVideos({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const tab = (await searchParams).tab === "past" ? "past" : "live";
   const { user } = await requireCreator();
-  const [all, joined, market] = await Promise.all([
+  const [all, joined, market, reports] = await Promise.all([
     getCreatorSubmissions(user.id),
     getJoinedCampaignIds(user.id),
     getMarketplace(),
+    getLatestViewReports(user.id),
   ]);
   const live = all.filter((s) => isLive(s.status));
   const subs = tab === "live" ? live : all.filter((s) => !isLive(s.status));
   const open = market.filter((c) => c.status === "Active" && joined.has(c.id));
+  // Manual-platform videos whose campaign is still running can get new view counts.
+  const reportable = live.filter((s) => isManual(s.platform) && s.campaign.status === "Active");
 
   return (
     <>
@@ -30,9 +35,21 @@ export default async function MyVideos({ searchParams }: { searchParams: Promise
         earnings.
       </Callout>
 
-      <Panel title="Submit a video" description="YouTube only for now. Other platforms will be added once their APIs give reliable metrics.">
-        <SubmitVideoForm campaigns={open.map((c) => ({ id: c.id, title: c.title }))} />
+      <Panel
+        title="Submit a video"
+        description="YouTube views are tracked automatically. For TikTok, Instagram and Facebook you add your views with a screenshot, and our team verifies them."
+      >
+        <SubmitVideoForm campaigns={open.map((c) => ({ id: c.id, title: c.title, platforms: c.platforms }))} />
       </Panel>
+
+      {reportable.length > 0 && (
+        <Panel
+          title="Update views"
+          description="Send your latest TikTok, Instagram or Facebook views with an insights screenshot. Add a final count before the campaign ends: views after the end date don't count."
+        >
+          <ViewReportForm videos={reportable.map((s) => ({ id: s.id, label: `${s.platform} · ${s.title} · ${s.campaign.title}` }))} />
+        </Panel>
+      )}
 
       <Segmented
         label="Videos"
@@ -59,7 +76,7 @@ export default async function MyVideos({ searchParams }: { searchParams: Promise
                 <th className="r">Eligible views</th>
                 <th className="r">Earning</th>
                 <th>Earning status</th>
-                <th>Last sync</th>
+                <th>Views updated</th>
               </tr>
             </thead>
             <tbody>
@@ -68,7 +85,8 @@ export default async function MyVideos({ searchParams }: { searchParams: Promise
                   <td className="wrap">
                     <span className={ui.cellTitle}>{s.title}</span>
                     <span className={ui.cellMeta}>
-                      {s.campaign.title} · {s.platform} · Submitted {formatDateTime(s.submittedAt)}
+                      <PlatformIcon platform={s.platform} size={14} /> {s.campaign.title} · {s.platform} · Submitted{" "}
+                      {formatDateTime(s.submittedAt)}
                     </span>
                     {s.rejectionReason && <span className={ui.cellError}>Rejected: {s.rejectionReason}</span>}
                   </td>
@@ -84,8 +102,19 @@ export default async function MyVideos({ searchParams }: { searchParams: Promise
                     <Badge status={s.earningStatus} />
                   </td>
                   <td>
-                    {s.sync.ok ? (
-                      <span className={ui.cellMeta}>{s.sync.lastSuccessAt ? formatDateTime(s.sync.lastSuccessAt) : "Waiting for first sync"}</span>
+                    {isManual(s.platform) && reports.get(s.id)?.status === "Pending" ? (
+                      <>
+                        <Badge status="Under review" />
+                        <span className={ui.cellMeta}>{formatNumber(reports.get(s.id)!.views)} views being verified</span>
+                      </>
+                    ) : s.sync.ok ? (
+                      <span className={ui.cellMeta}>
+                        {s.sync.lastSuccessAt
+                          ? `${isManual(s.platform) ? "Verified" : "Synced"} ${formatDateTime(s.sync.lastSuccessAt)}`
+                          : isManual(s.platform)
+                            ? "Waiting for your first view count"
+                            : "Waiting for first sync"}
+                      </span>
                     ) : (
                       <>
                         <Badge status="Error" />

@@ -12,6 +12,8 @@ import {
   type CampaignValues,
 } from "@/lib/campaign-schema";
 import { parseMoneyToMinor } from "@/lib/earnings";
+import { isManual, platforms } from "@/lib/platforms";
+import { PlatformIcon } from "@/components/Icons";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import styles from "./Forms.module.css";
 
@@ -109,13 +111,34 @@ export default function CampaignForm() {
         )}
       </div>
 
-      <div className={styles.field}>
-        <span style={{ fontSize: "var(--fs-sm)", fontWeight: 600 }}>Platforms</span>
-        <label style={{ fontWeight: 400, display: "flex", gap: 8, alignItems: "center" }}>
-          <input type="checkbox" checked readOnly disabled /> YouTube
-        </label>
-        <p className={styles.hint}>TikTok, Instagram and Facebook will be added once their official APIs are connected.</p>
-      </div>
+      <fieldset className={styles.field} aria-describedby={`${id}-platforms-msg`}>
+        <legend style={{ fontSize: "var(--fs-sm)", fontWeight: 600, marginBottom: 8 }}>Platforms</legend>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+          {platforms.map((p, i) => (
+            <label key={p} style={{ fontWeight: 400, display: "flex", gap: 8, alignItems: "center" }}>
+              <input
+                type="checkbox"
+                name="platforms"
+                value={p}
+                id={i === 0 ? `${id}-platforms` : undefined}
+                checked={v.platforms.includes(p)}
+                onChange={(e) => {
+                  const next = { ...v, platforms: e.target.checked ? [...v.platforms, p] : v.platforms.filter((x) => x !== p) };
+                  setV(next);
+                  if (checked) setClientErrors(validateCampaign(next, Date.now()));
+                }}
+              />
+              <PlatformIcon platform={p} size={18} /> {p}
+            </label>
+          ))}
+        </div>
+        <p id={`${id}-platforms-msg`} className={errors.platforms ? styles.error : styles.hint}>
+          {errors.platforms ??
+            (v.platforms.some(isManual)
+              ? "One rate for every platform. TikTok, Instagram and Facebook views are verified from the creator's insights screenshots."
+              : "One rate for every platform you choose.")}
+        </p>
+      </fieldset>
 
       {field("guidelines", "Content requirements", <textarea rows={4} {...props("guidelines")} />, "One per line, e.g. required wording, links, minimum length.")}
       {field("eligibility", "Who can join", <textarea rows={3} {...props("eligibility")} />, "One per line.")}
