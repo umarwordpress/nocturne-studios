@@ -507,23 +507,6 @@
   padding: 36px 40px 96px;
 }
 
-.demo {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 12px 16px;
-  margin-bottom: 24px;
-  border-radius: var(--r-md);
-  background: var(--white);
-  box-shadow: var(--shadow-card);
-}
-
-.demoText {
-  font-size: 13px;
-  color: var(--steel);
-}
-
 .mobileOnly {
   display: none;
 }

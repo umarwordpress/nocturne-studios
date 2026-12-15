@@ -9,6 +9,7 @@ import {
   reviewViewReportAction,
   submitViewReportAction,
   reviewCampaignAction,
+  setCampaignSpentAction,
   submitDraftAction,
   submitVideoAction,
   type ActionState,
@@ -528,6 +529,40 @@ export function EarningReview({ submissionId, amountLabel }: { submissionId: str
           </>
         )}
       </div>
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** Admin: budget already used outside the platform, counted as spent. */
+export function SpentOffsetForm({ campaignId, current, currency }: { campaignId: string; current: string; currency: string }) {
+  const id = useId();
+  const [state, run, pending] = useActionState(setCampaignSpentAction, null);
+  const err = state?.fieldErrors?.spent;
+  return (
+    <form action={run} className={styles.inline}>
+      <input type="hidden" name="campaignId" value={campaignId} />
+      <label htmlFor={`${id}-s`} className="visually-hidden">
+        Budget already used ({currency})
+      </label>
+      <input
+        id={`${id}-s`}
+        name="spent"
+        inputMode="decimal"
+        defaultValue={current}
+        required
+        className={`${styles.input} ${styles.inlineInput}`}
+        aria-invalid={Boolean(err)}
+        aria-describedby={err ? `${id}-e` : undefined}
+      />
+      <button type="submit" className="btn btn-secondary" disabled={pending}>
+        {pending ? "Saving…" : "Save"}
+      </button>
+      {err && (
+        <p id={`${id}-e`} className={styles.error}>
+          {err}
+        </p>
+      )}
       <Result state={state} />
     </form>
   );

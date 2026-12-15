@@ -122,7 +122,7 @@ One application (Nixpacks, Node 24 from `engines`) plus a Postgres database reso
 
 - **Domains:** `nocturnemedia.net`, `app.nocturnemedia.net`, `api.nocturnemedia.net` on the same app.
 - **Environment:** everything in `.env.example`. Tick **Build Variable** on the three `NEXT_PUBLIC_*`
-  ones: Next.js bakes them in at build time. Never set `DEMO_MODE`.
+  ones: Next.js bakes them in at build time.
 - **Pre-deployment command:** `npm run db:migrate` (applies new `drizzle/` migrations before the new version starts).
 - **Scheduled task** (hourly, `0 * * * *`), in the app container:
   `curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/sync-videos`

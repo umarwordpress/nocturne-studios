@@ -539,7 +539,7 @@ export async function reviewEarningAction(_: ActionState, form: FormData): Promi
         amountMinor: amount,
         campaignEnded: c.endsAt.getTime() <= Date.now(),
         pendingReports,
-        approvedInCampaignMinor: Number(total),
+        approvedInCampaignMinor: Number(total) + c.spentOffsetMinor,
         budgetMinor: c.budgetMinor,
       });
       if (problem) return decision === "adjust" ? { fieldErrors: { amount: problem } } : { error: problem };
@@ -610,6 +610,45 @@ export async function updatePlatformSettingsAction(_: ActionState, form: FormDat
   });
   revalidatePath("/", "layout");
   return { ok: "Platform settings saved. They apply to new campaigns and withdrawal requests." };
+}
+
+export async function setCampaignSpentAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await requireUser("admin");
+  const campaignId = str(form, "campaignId");
+  const amount = parseMoneyToMinor(str(form, "spent"));
+  if (!isUuid(campaignId)) return { error: "Campaign not found." };
+  if (amount === null) return { fieldErrors: { spent: "Enter an amount like 30 or 30.50." } };
+
+  const result = await db.transaction(async (tx) => {
+    const [c] = await tx.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId)).for("update");
+    if (!c) return { error: "Campaign not found." };
+    // Already-approved earnings plus this amount must still fit in the budget.
+    const [{ approved }] = await tx
+      .select({ approved: sql<string>`coalesce(sum(${schema.videoSubmissions.approvedMinor}), 0)` })
+      .from(schema.videoSubmissions)
+      .where(
+        and(
+          eq(schema.videoSubmissions.campaignId, c.id),
+          inArray(schema.videoSubmissions.earningStatus, ["Approved", "Adjusted"]),
+        ),
+      );
+    const room = c.budgetMinor - Number(approved);
+    if (amount > room) {
+      return { fieldErrors: { spent: `Can't be more than ${formatMoney(room, c.currency)} (budget minus approved earnings).` } };
+    }
+    await tx.update(schema.campaigns).set({ spentOffsetMinor: amount }).where(eq(schema.campaigns.id, c.id));
+    await tx.insert(schema.auditLogs).values({
+      actorId: admin.id,
+      action: "campaign.spent_offset",
+      entityType: "campaign",
+      entityId: c.id,
+      before: { spentOffsetMinor: c.spentOffsetMinor },
+      after: { spentOffsetMinor: amount, currency: c.currency },
+    });
+    return { ok: `Saved: ${formatMoney(amount, c.currency)} already used of ${formatMoney(c.budgetMinor, c.currency)}.` };
+  });
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
 }
 
 export async function reviewBrandAction(_: ActionState, form: FormData): Promise<ActionState> {

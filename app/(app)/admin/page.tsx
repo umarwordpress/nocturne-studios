@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlatformIcon } from "@/components/Icons";
+import { SpentOffsetForm } from "@/components/app/Forms";
 import { EmptyState, Meter, Money, PageHeader, Panel, Stat, StatGrid, Table, ui } from "@/components/app/ui";
 import { getAdminOverview, getPendingViewReports } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -106,13 +107,18 @@ export default async function AdminOverview() {
         </Table>
       </Panel>
 
-      <Panel title="Budget utilisation" description="Active campaigns, estimated spend against budget." flush>
+      <Panel
+        title="Budget utilisation"
+        description="Active campaigns, estimated spend against budget. 'Already used' is budget spent before or outside the platform; it counts as approved spend."
+        flush
+      >
         <Table caption="Budget utilisation">
           <thead>
             <tr>
               <th>Campaign</th>
               <th style={{ minWidth: 200 }}>Used</th>
               <th className="r">Estimated spend</th>
+              <th>Already used</th>
               <th>Ends</th>
             </tr>
           </thead>
@@ -128,6 +134,9 @@ export default async function AdminOverview() {
                 </td>
                 <td className="r">
                   <Money minor={c.estimatedSpend} currency={c.currency} />
+                </td>
+                <td>
+                  <SpentOffsetForm campaignId={c.id} current={(c.spentOffsetMinor / 100).toFixed(2)} currency={c.currency} />
                 </td>
                 <td className={ui.cellMeta}>{formatDateTime(c.endsAt)}</td>
               </tr>

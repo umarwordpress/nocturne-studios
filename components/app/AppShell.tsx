@@ -172,14 +172,11 @@ export default function AppShell({
   role,
   account,
   email,
-  demo = false,
   children,
 }: {
   role: Role;
   account: string;
   email: string;
-  /** Shows the "Demo workspace" notice; set DEMO_MODE=true only on seeded, non-production databases. */
-  demo?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -237,14 +234,6 @@ export default function AppShell({
 
       <div className={styles.stage}>
         <main id="app-main" className={styles.main}>
-          {demo && (
-            <div className={styles.demo} role="note">
-              <span className="badge-demo">Demo data</span>
-              <span className={styles.demoText}>
-                This environment is seeded with fictional brands, creators and amounts. No real money moves.
-              </span>
-            </div>
-          )}
           {children}
         </main>
       </div>

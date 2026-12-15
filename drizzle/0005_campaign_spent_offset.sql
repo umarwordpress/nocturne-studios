@@ -1,0 +1,2 @@
+ALTER TABLE "campaigns" ADD COLUMN "spent_offset_minor" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "campaigns" ADD CONSTRAINT "campaigns_spent_offset_range" CHECK ("campaigns"."spent_offset_minor" >= 0 and "campaigns"."spent_offset_minor" <= "campaigns"."budget_minor");

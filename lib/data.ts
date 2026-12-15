@@ -83,7 +83,8 @@ async function hydrate(rows: CampaignRow[]) {
       .sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt));
     const counted = submissions.filter((s) => s.earningStatus !== "Rejected");
     const sum = (list: typeof submissions) => list.reduce((t, s) => t + s.earningMinor, 0);
-    const estimatedSpend = sum(counted);
+    // Budget an admin marked as already used counts as spent and approved.
+    const estimatedSpend = c.spentOffsetMinor + sum(counted);
     return {
       ...campaign,
       brand,
@@ -92,7 +93,8 @@ async function hydrate(rows: CampaignRow[]) {
       reported: submissions.reduce((t, s) => t + s.reported, 0),
       eligible: submissions.reduce((t, s) => t + s.eligible, 0),
       estimatedSpend,
-      approvedSpend: sum(counted.filter((s) => s.earningStatus === "Approved" || s.earningStatus === "Adjusted")),
+      approvedSpend:
+        c.spentOffsetMinor + sum(counted.filter((s) => s.earningStatus === "Approved" || s.earningStatus === "Adjusted")),
       remainingBudget: Math.max(0, c.budgetMinor - estimatedSpend),
     };
   });
