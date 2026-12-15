@@ -194,7 +194,7 @@ export default function AppShell({
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${styles.frame}`}>
       <a href="#app-main" className="skip-link">
         Skip to content
       </a>

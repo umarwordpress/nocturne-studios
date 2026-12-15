@@ -45,8 +45,6 @@
   --side-w: 248px;
 
   min-height: 100dvh;
-  display: grid;
-  grid-template-columns: var(--side-w) minmax(0, 1fr);
   background: var(--paper);
   color: var(--text);
   font-family: var(--font-text);
@@ -132,6 +130,12 @@
 .shell :global(.badge-demo) {
   background: var(--warning-tint);
   color: var(--warning);
+}
+
+/* Sidebar + content grid. Only the workspace uses it; auth screens share .shell for tokens alone. */
+.frame {
+  display: grid;
+  grid-template-columns: var(--side-w) minmax(0, 1fr);
 }
 
 /* ---------- Sidebar ---------- */
@@ -526,7 +530,7 @@
 
 /* ---------- Small screens: top bar + bottom tab bar ---------- */
 @media (max-width: 860px) {
-  .shell {
+  .frame {
     grid-template-columns: 1fr;
   }
 
