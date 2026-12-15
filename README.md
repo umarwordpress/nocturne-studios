@@ -59,7 +59,7 @@ lib/
 | ------- | ------ |
 | Creator | `/creator/dashboard`, `/creator/campaigns`, `/creator/campaigns/[id]`, `/creator/videos`, `/creator/earnings`, `/creator/withdrawals`, `/creator/settings` |
 | Brand   | `/brand/dashboard`, `/brand/campaigns`, `/brand/campaigns/[id]`, `/brand/campaigns/new`, `/brand/settings` |
-| Admin   | `/admin`, `/admin/approvals`, `/admin/withdrawals`, `/admin/settings` |
+| Admin   | `/admin`, `/admin/approvals`, `/admin/views`, `/admin/earnings`, `/admin/withdrawals`, `/admin/settings` |
 | Auth    | `/register`, `/login`, `/verify-email`, `/forgot-password`, `/reset-password`, `/onboarding/brand` |
 
 - **Auth:** Better Auth (email + password, required email verification, password reset).
@@ -99,7 +99,12 @@ redirect it. An admin approves it at `/admin/withdrawals`, sends the money from 
 app, then marks it Paid with the transfer ID (or rejects it with a reason, which returns the
 balance). Every step is written to `audit_logs`.
 
-Not built yet: payment-provider payouts, admin approval of video earnings, file uploads,
+Earnings: while a campaign runs a video's earning is Estimated; once it ends it is Pending until an admin
+reviews it at `/admin/earnings` (Approve at the calculated amount, Adjust to another amount, or Reject).
+The approved amount is frozen in `approved_minor`, can't take a campaign past its budget, and only then
+counts toward the withdrawable balance.
+
+Not built yet: payment-provider payouts, file uploads,
 notifications, and the admin user/brand management screens.
 
 ## Contact form → CRM webhook

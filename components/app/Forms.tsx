@@ -4,6 +4,7 @@ import { startTransition, useActionState, useId, useState, useTransition } from 
 import {
   joinCampaignAction,
   processWithdrawalAction,
+  reviewEarningAction,
   requestWithdrawalAction,
   reviewViewReportAction,
   submitViewReportAction,
@@ -432,6 +433,84 @@ export function WithdrawalAdminActions({ withdrawalId, status, subject }: { with
                 Mark paid…
               </button>
             )}
+            <button type="button" className="btn btn-secondary" onClick={() => setMode("reject")}>
+              Reject…
+            </button>
+          </>
+        )}
+      </div>
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** Approve at the calculated amount, adjust to another amount, or reject. Adjust and reject need a reason. */
+export function EarningReview({ submissionId, amountLabel }: { submissionId: string; amountLabel: string }) {
+  const id = useId();
+  const [state, run, pending] = useActionState(reviewEarningAction, null);
+  const [mode, setMode] = useState<"adjust" | "reject" | null>(null);
+
+  if (state?.ok) return <Result state={state} />;
+  const fe = state?.fieldErrors;
+
+  return (
+    <form action={run} className={`${styles.form} ${styles.review}`}>
+      <input type="hidden" name="submissionId" value={submissionId} />
+      {mode === "adjust" && (
+        <div className={styles.field}>
+          <label htmlFor={`${id}-a`}>New amount ({amountLabel})</label>
+          <input
+            id={`${id}-a`}
+            name="amount"
+            inputMode="decimal"
+            required
+            className={styles.input}
+            aria-invalid={Boolean(fe?.amount)}
+            aria-describedby={fe?.amount ? `${id}-ae` : undefined}
+          />
+          {fe?.amount && (
+            <p id={`${id}-ae`} className={styles.error}>
+              {fe.amount}
+            </p>
+          )}
+        </div>
+      )}
+      {mode && (
+        <div className={styles.field}>
+          <label htmlFor={`${id}-r`}>Reason (the creator sees this)</label>
+          <input
+            id={`${id}-r`}
+            name="reason"
+            required
+            className={styles.input}
+            aria-invalid={Boolean(fe?.reason)}
+            aria-describedby={fe?.reason ? `${id}-re` : undefined}
+          />
+          {fe?.reason && (
+            <p id={`${id}-re`} className={styles.error}>
+              {fe.reason}
+            </p>
+          )}
+        </div>
+      )}
+      <div className="btn-row">
+        {mode ? (
+          <>
+            <button type="submit" name="decision" value={mode} className="btn btn-primary" disabled={pending}>
+              {pending ? "Saving…" : mode === "adjust" ? "Confirm amount" : "Confirm rejection"}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setMode(null)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="submit" name="decision" value="approve" className="btn btn-primary" disabled={pending}>
+              {pending ? "Saving…" : "Approve"}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setMode("adjust")}>
+              Adjust…
+            </button>
             <button type="button" className="btn btn-secondary" onClick={() => setMode("reject")}>
               Reject…
             </button>

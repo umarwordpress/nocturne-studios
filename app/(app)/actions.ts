@@ -6,11 +6,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { checkWithdrawal, parseMoneyToMinor } from "@/lib/earnings";
+import { checkEarningApproval, checkWithdrawal, parseMoneyToMinor } from "@/lib/earnings";
 import { imageType, isManual, MAX_PROOF_BYTES, parseVideoUrl, parseViews } from "@/lib/platforms";
-import { getWallets, MIN_WITHDRAWAL_MINOR } from "@/lib/data";
+import { getCampaign, getWallets, MIN_WITHDRAWAL_MINOR } from "@/lib/data";
 import { validatePayout } from "@/lib/payout";
 import { syncVideos } from "@/lib/video-sync";
 import { liveStatus, toCampaignRow, validateCampaign, type CampaignValues } from "@/lib/campaign-schema";
@@ -459,6 +459,86 @@ export async function reviewViewReportAction(_: ActionState, form: FormData): Pr
   });
   revalidatePath("/admin", "layout");
   revalidatePath("/creator", "layout");
+  return result;
+}
+
+/** Approve (at the calculated amount), adjust (at an amount the admin sets) or reject a video's earning. */
+export async function reviewEarningAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await requireUser("admin");
+  const submissionId = str(form, "submissionId");
+  const decision = str(form, "decision");
+  const reason = str(form, "reason");
+  if (!isUuid(submissionId)) return { error: "Video not found." };
+  if (decision !== "approve" && decision !== "adjust" && decision !== "reject") return { error: "Choose an action." };
+  const adjusted = decision === "adjust" ? parseMoneyToMinor(str(form, "amount")) : null;
+  if (decision === "adjust" && adjusted === null) return { fieldErrors: { amount: "Enter an amount like 25 or 25.50." } };
+  if (decision !== "approve" && (reason.length < 10 || reason.length > 1000)) {
+    return { fieldErrors: { reason: "Tell the creator why (10 characters minimum)." } };
+  }
+
+  const result = await db.transaction(async (tx) => {
+    const [sub] = await tx.select().from(schema.videoSubmissions).where(eq(schema.videoSubmissions.id, submissionId));
+    if (!sub) return { error: "Video not found." };
+    // Lock the campaign so two approvals can't both fit in the same remaining budget.
+    const [c] = await tx.select().from(schema.campaigns).where(eq(schema.campaigns.id, sub.campaignId)).for("update");
+    const [s] = await tx.select().from(schema.videoSubmissions).where(eq(schema.videoSubmissions.id, submissionId)).for("update");
+    if (s.earningStatus !== "Estimated" && s.earningStatus !== "Pending") {
+      return { error: "This earning has already been reviewed. Refresh the page." };
+    }
+    if (s.status === "Rejected") return { error: "This video was rejected, so it has no earning to approve." };
+
+    const status = decision === "approve" ? "Approved" : decision === "adjust" ? "Adjusted" : "Rejected";
+    const calculated = (await getCampaign(c.id))?.submissions.find((x) => x.id === s.id)?.calculatedMinor ?? 0;
+    const amount = decision === "approve" ? calculated : decision === "adjust" ? adjusted! : 0;
+    if (decision !== "reject") {
+      const [{ total }] = await tx
+        .select({ total: sql<string>`coalesce(sum(${schema.videoSubmissions.approvedMinor}), 0)` })
+        .from(schema.videoSubmissions)
+        .where(
+          and(
+            eq(schema.videoSubmissions.campaignId, c.id),
+            inArray(schema.videoSubmissions.earningStatus, ["Approved", "Adjusted"]),
+          ),
+        );
+      const pendingReports = await tx.$count(
+        schema.viewReports,
+        and(eq(schema.viewReports.submissionId, s.id), eq(schema.viewReports.status, "Pending")),
+      );
+      const problem = checkEarningApproval({
+        amountMinor: amount,
+        campaignEnded: c.endsAt.getTime() <= Date.now(),
+        pendingReports,
+        approvedInCampaignMinor: Number(total),
+        budgetMinor: c.budgetMinor,
+      });
+      if (problem) return decision === "adjust" ? { fieldErrors: { amount: problem } } : { error: problem };
+    } else if (c.endsAt.getTime() > Date.now()) {
+      return { error: "Earnings can be reviewed only after the campaign ends." };
+    }
+
+    await tx
+      .update(schema.videoSubmissions)
+      .set({
+        earningStatus: status,
+        approvedMinor: decision === "reject" ? null : amount,
+        status: decision === "reject" ? s.status : "Final",
+        rejectionReason: decision === "reject" ? reason : s.rejectionReason,
+      })
+      .where(eq(schema.videoSubmissions.id, s.id));
+    await tx.insert(schema.auditLogs).values({
+      actorId: admin.id,
+      action: `earning.${decision}`,
+      entityType: "video_submission",
+      entityId: s.id,
+      reason: reason || null,
+      before: { earningStatus: s.earningStatus, calculatedMinor: calculated },
+      after: { earningStatus: status, approvedMinor: decision === "reject" ? null : amount, currency: c.currency },
+    });
+    return { ok: decision === "reject" ? "Rejected. The creator can see your reason." : `${status}. It now counts toward the creator's balance.` };
+  });
+  revalidatePath("/admin", "layout");
+  revalidatePath("/creator", "layout");
+  revalidatePath("/brand", "layout");
   return result;
 }
 

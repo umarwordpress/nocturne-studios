@@ -22,6 +22,13 @@
       "when": 1796253937041,
       "tag": "0002_view_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797345411791,
+      "tag": "0003_earnings_approval",
+      "breakpoints": true
     }
   ]
 }

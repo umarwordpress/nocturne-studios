@@ -2,7 +2,7 @@ import "server-only";
 // Every dashboard read goes through here. Rows come from Postgres; derived numbers
 // (eligible views, earnings, balances) come from the tested rules in lib/earnings.ts.
 
-import { and, count, desc, eq, inArray, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "./db";
 import { earningMinor, eligibleViews, reportedViews, type Snapshot } from "./earnings";
 import type { Currency } from "./format";
@@ -82,7 +82,7 @@ async function hydrate(rows: CampaignRow[]) {
       reported: submissions.reduce((t, s) => t + s.reported, 0),
       eligible: submissions.reduce((t, s) => t + s.eligible, 0),
       estimatedSpend,
-      approvedSpend: sum(counted.filter((s) => s.earningStatus === "Approved")),
+      approvedSpend: sum(counted.filter((s) => s.earningStatus === "Approved" || s.earningStatus === "Adjusted")),
       remainingBudget: Math.max(0, c.budgetMinor - estimatedSpend),
     };
   });
@@ -120,7 +120,9 @@ function toSubmission(
     videoId: s.videoId,
     url: s.url,
     status: s.status,
-    earningStatus: s.earningStatus,
+    // Estimated becomes Pending (waiting for admin review) once the campaign has ended.
+    earningStatus:
+      s.earningStatus === "Estimated" && Date.parse(campaign.endsAt) <= Date.now() ? ("Pending" as const) : s.earningStatus,
     rejectionReason: s.rejectionReason ?? undefined,
     submittedAt: s.submittedAt.toISOString(),
     sync: { ok: s.syncOk, lastSuccessAt: iso(s.lastSyncAt), error: s.syncError ?? undefined },
@@ -130,7 +132,8 @@ function toSubmission(
     creator: { id: s.creatorId, name: creator?.name ?? "Unknown creator", channel: creator?.channel ?? "" },
     reported: snapshots.length ? reportedViews(snapshots) : 0,
     eligible,
-    earningMinor: earningMinor(eligible, campaign.rateMinor),
+    earningMinor: s.approvedMinor ?? earningMinor(eligible, campaign.rateMinor),
+    calculatedMinor: earningMinor(eligible, campaign.rateMinor),
     currency: campaign.currency,
   };
 }
@@ -273,7 +276,7 @@ export async function getWallets(creatorId: string): Promise<Wallet[]> {
     const live = ws.filter((w) => w.currency === currency && w.status !== "Rejected");
     const withdrawn = live.filter((w) => w.status === "Paid").reduce((t, w) => t + w.amountMinor, 0);
     const inFlight = live.filter((w) => w.status !== "Paid").reduce((t, w) => t + w.amountMinor, 0);
-    const approved = total("Approved");
+    const approved = total("Approved") + total("Adjusted");
     return {
       currency,
       estimated: total("Estimated"),
@@ -319,6 +322,26 @@ export async function getAdminOverview() {
     pendingWithdrawals,
     campaigns: all,
   };
+}
+
+/** Earnings waiting for review: Pending submissions in ended campaigns, with their open view reports. */
+export async function getEarningsQueue() {
+  const ended = await db.select().from(campaigns).where(sql`${campaigns.endsAt} <= now()`).then(hydrate);
+  const pending = ended.flatMap((c) => c.submissions.filter((s) => s.earningStatus === "Pending" && s.status !== "Rejected"));
+  const ids = pending.map((s) => s.id);
+  const open = ids.length
+    ? await db
+        .select({ id: schema.viewReports.submissionId, n: count() })
+        .from(schema.viewReports)
+        .where(and(inArray(schema.viewReports.submissionId, ids), eq(schema.viewReports.status, "Pending")))
+        .groupBy(schema.viewReports.submissionId)
+    : [];
+  const openBy = new Map(open.map((r) => [r.id, r.n]));
+  const byCampaign = new Map(ended.map((c) => [c.id, c]));
+  return pending.map((s) => {
+    const c = byCampaign.get(s.campaignId)!;
+    return { ...s, pendingReports: openBy.get(s.id) ?? 0, budgetLeft: c.budgetMinor - c.approvedSpend };
+  });
 }
 
 export async function getAllWithdrawals() {

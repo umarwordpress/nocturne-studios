@@ -24,8 +24,11 @@ export default async function Earnings({ searchParams }: { searchParams: Promise
   ]);
   const entries = subs.filter((e) => e.earningStatus !== "Rejected");
   const paid = withdrawals.filter((w) => w.status === "Paid");
-  const count = (t: Tab) => (t === "paid" ? paid.length : entries.filter((e) => e.earningStatus === tabStatus[t]).length);
-  const rows = tab === "paid" ? [] : entries.filter((e) => e.earningStatus === tabStatus[tab]);
+  // An adjusted earning is approved at the amount the admin set.
+  const inTab = (e: (typeof entries)[number], t: Exclude<Tab, "paid">) =>
+    e.earningStatus === tabStatus[t] || (t === "approved" && e.earningStatus === "Adjusted");
+  const count = (t: Tab) => (t === "paid" ? paid.length : entries.filter((e) => inTab(e, t)).length);
+  const rows = tab === "paid" ? [] : entries.filter((e) => inTab(e, tab));
 
   return (
     <>

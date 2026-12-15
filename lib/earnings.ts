@@ -68,3 +68,24 @@ export function parseMoneyToMinor(input: string): number | null {
   const m = input.trim().replace(/,/g, "").match(/^(\d{1,12})(?:\.(\d{1,2}))?$/);
   return m ? Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0")) : null;
 }
+
+/**
+ * Returns an error message, or null when an admin may approve this earning at `amountMinor`.
+ * Earnings are final only after the campaign ends and every view report is reviewed, and a
+ * campaign can never pay out more than its budget.
+ */
+export function checkEarningApproval(p: {
+  amountMinor: number;
+  campaignEnded: boolean;
+  pendingReports: number;
+  approvedInCampaignMinor: number;
+  budgetMinor: number;
+}): string | null {
+  if (!p.campaignEnded) return "Earnings can be approved only after the campaign ends.";
+  if (p.pendingReports > 0) return "Review this video's pending view reports first.";
+  if (!Number.isInteger(p.amountMinor) || p.amountMinor < 0) return "Enter an amount of zero or more.";
+  if (p.approvedInCampaignMinor + p.amountMinor > p.budgetMinor) {
+    return "This would take the campaign over its budget. Adjust the amount down.";
+  }
+  return null;
+}

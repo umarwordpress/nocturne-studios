@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkWithdrawal, earningMinor, eligibleViews, parseMoneyToMinor, youtubeVideoId } from "./earnings.ts";
+import { checkEarningApproval, checkWithdrawal, earningMinor, eligibleViews, parseMoneyToMinor, youtubeVideoId } from "./earnings.ts";
 
 const snaps = [
   { at: "2026-12-01T10:00:00Z", views: 5000 },
@@ -94,4 +94,14 @@ test("campaign form: Pakistan time and validation", () => {
   const e = validateCampaign({ ...good, budget: "1.99", endsAt: "2027-02-01T00:00", cap: "12.5" }, now);
   assert.ok(e.budget && e.endsAt && e.cap);
   assert.ok(validateCampaign({ ...good, startsAt: "2026-11-30T09:00" }, now).startsAt);
+});
+
+test("earning approval: only after the campaign ends, reports reviewed, within budget", () => {
+  const ok = { amountMinor: 500, campaignEnded: true, pendingReports: 0, approvedInCampaignMinor: 9500, budgetMinor: 10000 };
+  assert.equal(checkEarningApproval(ok), null);
+  assert.match(checkEarningApproval({ ...ok, campaignEnded: false })!, /after the campaign ends/);
+  assert.match(checkEarningApproval({ ...ok, pendingReports: 1 })!, /pending view reports/);
+  assert.match(checkEarningApproval({ ...ok, amountMinor: 501 })!, /over its budget/);
+  assert.match(checkEarningApproval({ ...ok, amountMinor: -1 })!, /zero or more/);
+  assert.equal(checkEarningApproval({ ...ok, amountMinor: 0 }), null);
 });

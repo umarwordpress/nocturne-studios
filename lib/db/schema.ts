@@ -207,6 +207,8 @@ export const videoSubmissions = pgTable(
     earningStatus: text({ enum: ["Estimated", "Pending", "Approved", "Adjusted", "Rejected"] })
       .notNull()
       .default("Estimated"),
+    // Frozen when an admin approves or adjusts the earning, so later readings can't change a paid balance.
+    approvedMinor: bigint({ mode: "number" }),
     rejectionReason: text(),
     syncOk: boolean().notNull().default(true),
     syncError: text(),

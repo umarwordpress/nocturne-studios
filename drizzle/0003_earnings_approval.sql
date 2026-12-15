@@ -1,0 +1,1 @@
+ALTER TABLE "video_submissions" ADD COLUMN "approved_minor" bigint;
