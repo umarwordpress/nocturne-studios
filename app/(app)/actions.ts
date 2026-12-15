@@ -644,12 +644,16 @@ export async function updatePlatformSettingsAction(_: ActionState, form: FormDat
   return { ok: "Platform settings saved. They apply to new campaigns and withdrawal requests." };
 }
 
+const AVG_VIEWS_PER_CREATOR = 5000;
+
 export async function setCampaignSpentAction(_: ActionState, form: FormData): Promise<ActionState> {
   const admin = await requireUser("admin");
   const campaignId = str(form, "campaignId");
   const amount = parseMoneyToMinor(str(form, "spent"));
+  const peopleRaw = str(form, "participants");
   if (!isUuid(campaignId)) return { error: "Campaign not found." };
   if (amount === null) return { fieldErrors: { spent: "Enter an amount like 30 or 30.50." } };
+  if (peopleRaw && !/^\d{1,6}$/.test(peopleRaw)) return { fieldErrors: { participants: "Enter a whole number, or leave it empty." } };
 
   const result = await db.transaction(async (tx) => {
     const [c] = await tx.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId)).for("update");
@@ -668,16 +672,23 @@ export async function setCampaignSpentAction(_: ActionState, form: FormData): Pr
     if (amount > room) {
       return { fieldErrors: { spent: `Can't be more than ${formatMoney(room, c.currency)} (budget minus approved earnings).` } };
     }
-    await tx.update(schema.campaigns).set({ spentOffsetMinor: amount }).where(eq(schema.campaigns.id, c.id));
+    // Left empty: estimate from the amount, assuming one video earns ~5,000 views at this rate.
+    const people = peopleRaw ? Number(peopleRaw) : Math.round(amount / (c.rateMinor * AVG_VIEWS_PER_CREATOR / 1000));
+    await tx
+      .update(schema.campaigns)
+      .set({ spentOffsetMinor: amount, participantsOffset: people })
+      .where(eq(schema.campaigns.id, c.id));
     await tx.insert(schema.auditLogs).values({
       actorId: admin.id,
       action: "campaign.spent_offset",
       entityType: "campaign",
       entityId: c.id,
-      before: { spentOffsetMinor: c.spentOffsetMinor },
-      after: { spentOffsetMinor: amount, currency: c.currency },
+      before: { spentOffsetMinor: c.spentOffsetMinor, participantsOffset: c.participantsOffset },
+      after: { spentOffsetMinor: amount, participantsOffset: people, currency: c.currency },
     });
-    return { ok: `Saved: ${formatMoney(amount, c.currency)} already used of ${formatMoney(c.budgetMinor, c.currency)}.` };
+    return {
+      ok: `Saved: ${formatMoney(amount, c.currency)} already used of ${formatMoney(c.budgetMinor, c.currency)}, ${people} ${people === 1 ? "participant" : "participants"}${peopleRaw ? "" : " (estimated)"}.`,
+    };
   });
   if (result.ok) revalidatePath("/", "layout");
   return result;

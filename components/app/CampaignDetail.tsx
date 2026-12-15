@@ -76,7 +76,9 @@ export default async function CampaignDetail({ id, inModal = false }: { id: stri
         <div>
           <dt>Ends</dt>
           <dd>{formatDate(c.endsAt)}</dd>
-          <dd className={styles.small}>{usedPct}% of budget used</dd>
+          <dd className={styles.small}>
+            {usedPct}% of budget used · {c.participants} {c.participants === 1 ? "participant" : "participants"}
+          </dd>
         </div>
         <div>
           <dt>Platforms</dt>

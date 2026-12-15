@@ -164,6 +164,8 @@ export const campaigns = pgTable(
     budgetMinor: bigint({ mode: "number" }).notNull(),
     // Budget already used before or outside this platform; set by an admin, counted as approved spend.
     spentOffsetMinor: bigint({ mode: "number" }).notNull().default(0),
+    // Creators who took part before or outside this platform; set by an admin with spentOffsetMinor.
+    participantsOffset: integer().notNull().default(0),
     capViewsPerVideo: integer(),
     startsAt: timestamp({ withTimezone: true }).notNull(),
     endsAt: timestamp({ withTimezone: true }).notNull(),
@@ -183,6 +185,7 @@ export const campaigns = pgTable(
     index().on(t.status),
     check("campaigns_rate_positive", sql`${t.rateMinor} > 0`),
     check("campaigns_budget_positive", sql`${t.budgetMinor} > 0`),
+    check("campaigns_participants_offset_nonneg", sql`${t.participantsOffset} >= 0`),
     check("campaigns_spent_offset_range", sql`${t.spentOffsetMinor} >= 0 and ${t.spentOffsetMinor} <= ${t.budgetMinor}`),
     check("campaigns_dates", sql`${t.endsAt} > ${t.startsAt}`),
   ],

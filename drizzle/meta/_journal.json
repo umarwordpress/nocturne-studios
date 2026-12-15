@@ -50,6 +50,13 @@
       "when": 1797356965541,
       "tag": "0006_brand_logos",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797360353727,
+      "tag": "0007_campaign_participants_offset",
+      "breakpoints": true
     }
   ]
 }

@@ -37,7 +37,9 @@ export default function CampaignCard({ campaign: c, joined }: { campaign: Enrich
           {c.platforms.map((p) => (
             <PlatformIcon key={p} platform={p} size={20} />
           ))}
-          <span className={styles.budget}>{100 - usedPct}% budget left</span>
+          <span className={styles.budget}>
+            {100 - usedPct}% budget left · {c.participants} joined
+          </span>
         </div>
         <div className={styles.rate}>
           <span className={`${styles.rateValue} num`}>{formatMoney(c.rateMinor, c.currency)}</span>

@@ -535,10 +535,20 @@ export function EarningReview({ submissionId, amountLabel }: { submissionId: str
 }
 
 /** Admin: budget already used outside the platform, counted as spent. */
-export function SpentOffsetForm({ campaignId, current, currency }: { campaignId: string; current: string; currency: string }) {
+export function SpentOffsetForm({
+  campaignId,
+  current,
+  currency,
+  participants,
+}: {
+  campaignId: string;
+  current: string;
+  currency: string;
+  participants: number;
+}) {
   const id = useId();
   const [state, run, pending] = useActionState(setCampaignSpentAction, null);
-  const err = state?.fieldErrors?.spent;
+  const err = state?.fieldErrors?.spent ?? state?.fieldErrors?.participants;
   return (
     <form action={run} className={styles.inline}>
       <input type="hidden" name="campaignId" value={campaignId} />
@@ -553,6 +563,20 @@ export function SpentOffsetForm({ campaignId, current, currency }: { campaignId:
         required
         className={`${styles.input} ${styles.inlineInput}`}
         aria-invalid={Boolean(err)}
+        aria-describedby={err ? `${id}-e` : undefined}
+      />
+      <label htmlFor={`${id}-p`} className="visually-hidden">
+        Participants so far (leave empty to estimate from the amount)
+      </label>
+      <input
+        id={`${id}-p`}
+        name="participants"
+        inputMode="numeric"
+        defaultValue={participants || ""}
+        placeholder="Auto"
+        title="Participants so far. Leave empty to estimate from the amount (about 5,000 views per creator)."
+        className={`${styles.input} ${styles.inlineInput} ${styles.inlineNarrow}`}
+        aria-invalid={Boolean(state?.fieldErrors?.participants)}
         aria-describedby={err ? `${id}-e` : undefined}
       />
       <button type="submit" className="btn btn-secondary" disabled={pending}>

@@ -95,7 +95,7 @@ async function hydrate(rows: CampaignRow[]) {
       ...campaign,
       brand,
       submissions,
-      participants: new Set(submissions.map((s) => s.creatorId)).size,
+      participants: c.participantsOffset + new Set(submissions.map((s) => s.creatorId)).size,
       reported: submissions.reduce((t, s) => t + s.reported, 0),
       eligible: submissions.reduce((t, s) => t + s.eligible, 0),
       estimatedSpend,

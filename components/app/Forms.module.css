@@ -130,3 +130,7 @@ fieldset.field {
 .inline :global(.btn) {
   min-height: 38px;
 }
+
+.inlineNarrow {
+  width: 6em;
+}
