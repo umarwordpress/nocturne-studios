@@ -116,6 +116,18 @@ brand that saves its profile goes back to Pending. The same page lists every cre
 
 Not built yet: payment-provider payouts, screenshot storage outside Postgres, and suspending accounts.
 
+## Deploying on Coolify
+
+One application (Nixpacks, Node 24 from `engines`) plus a Postgres database resource.
+
+- **Domains:** `nocturnemedia.net`, `app.nocturnemedia.net`, `api.nocturnemedia.net` on the same app.
+- **Environment:** everything in `.env.example`. Tick **Build Variable** on the three `NEXT_PUBLIC_*`
+  ones: Next.js bakes them in at build time. Never set `DEMO_MODE`.
+- **Pre-deployment command:** `npm run db:migrate` (applies new `drizzle/` migrations before the new version starts).
+- **Scheduled task** (hourly, `0 * * * *`), in the app container:
+  `curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/sync-videos`
+- **First deploy:** run `npm run make-admin -- you@example.com` from the app's terminal after signing up.
+
 ## Contact form → CRM webhook
 
 `POST /api/contact` validates the enquiry, then POSTs JSON to `CRM_WEBHOOK_URL`:
