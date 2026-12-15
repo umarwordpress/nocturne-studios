@@ -1,6 +1,38 @@
 import Link from "next/link";
-import { faqs, links, steps, type Faq } from "@/lib/site";
+import { Reveal, Stagger, StaggerItem } from "./motion/Motion";
+import { links, steps } from "@/lib/site";
 import styles from "./Sections.module.css";
+
+export { default as FaqList } from "./FaqList";
+
+/** Eyebrow, two-tone heading and a short description: the opener every section uses. */
+export function SectionHead({
+  eyebrow,
+  title,
+  dim,
+  lede,
+  center = false,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  dim?: string;
+  lede?: React.ReactNode;
+  center?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <Reveal className={`section-head${center ? " center" : ""}`}>
+      <p className="eyebrow">{eyebrow}</p>
+      <h2 className="h2">
+        {title}
+        {dim && <span className="dim"> {dim}</span>}
+      </h2>
+      {lede && <p className="lede">{lede}</p>}
+      {children}
+    </Reveal>
+  );
+}
 
 export function PageIntro({
   eyebrow,
@@ -16,46 +48,34 @@ export function PageIntro({
   children?: React.ReactNode;
 }) {
   return (
-    <section className={`dots ${styles.intro}`}>
-      <div className="container">
-        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+    <section className={styles.intro}>
+      <div className={styles.introGlow} aria-hidden="true" />
+      <Reveal className="container">
+        {eyebrow && <p className={styles.introPill}>{eyebrow}</p>}
         <h1 className="display h1">
           {title}
           {dim && <span className="dim"> {dim}</span>}
         </h1>
         <p className="lede">{lede}</p>
         {children && <div className={styles.introActions}>{children}</div>}
-      </div>
+      </Reveal>
     </section>
   );
 }
 
 export function Steps() {
   return (
-    <ol className={styles.steps}>
+    <Stagger as="ol" className={styles.steps} gap={0.12}>
       {steps.map((s, i) => (
-        <li key={s.title}>
+        <StaggerItem key={s.title} lift>
           <span className={`${styles.stepNum} num`} aria-hidden="true">
             {String(i + 1).padStart(2, "0")}
           </span>
           <h3>{s.title}</h3>
           <p>{s.body}</p>
-        </li>
+        </StaggerItem>
       ))}
-    </ol>
-  );
-}
-
-export function FaqList({ items = faqs }: { items?: Faq[] }) {
-  return (
-    <div className={styles.faq}>
-      {items.map((f) => (
-        <details key={f.q}>
-          <summary>{f.q}</summary>
-          <p>{f.a}</p>
-        </details>
-      ))}
-    </div>
+    </Stagger>
   );
 }
 
@@ -75,6 +95,7 @@ export function MeasurementExample() {
   const earning = ((eligible / 1000) * RATE).toFixed(2);
 
   return (
+    <Reveal>
     <figure className={styles.example}>
       <table>
         <caption>
@@ -116,6 +137,7 @@ export function MeasurementExample() {
         </tfoot>
       </table>
     </figure>
+    </Reveal>
   );
 }
 
@@ -128,8 +150,9 @@ export function CtaBand({
 }) {
   return (
     <section className={styles.ctaSection}>
-      <div className="container">
-        <div className={`card dots ${styles.cta}`}>
+      <Reveal className="container">
+        <div className={`section-ink ${styles.cta}`}>
+          <div className={styles.ctaGlow} aria-hidden="true" />
           <h2 className="h2">{title}</h2>
           <p className="lede">{body}</p>
           <div className="btn-row">
@@ -144,7 +167,7 @@ export function CtaBand({
             </Link>
           </div>
         </div>
-      </div>
+      </Reveal>
     </section>
   );
 }

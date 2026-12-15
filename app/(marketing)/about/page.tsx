@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CtaBand, PageIntro } from "@/components/Sections";
+import { Reveal } from "@/components/motion/Motion";
 import styles from "../subpage.module.css";
 
 export const metadata: Metadata = {
@@ -20,13 +21,14 @@ export default function AboutPage() {
   return (
     <>
       <PageIntro
+        eyebrow="About Nocturne Media"
         title="About us."
         dim="A fairer way to pay for creator reach."
         lede="Creator campaigns often run on screenshots, spreadsheets and trust. Nocturne Media replaces that with shared, measured numbers that brands and creators can both check."
       />
 
       <section className="section">
-        <div className={`container ${styles.twoCol}`}>
+        <Reveal className={`container ${styles.twoCol}`}>
           <div>
             <p className="eyebrow">What we believe</p>
             <h2 className="h2">Our working principles.</h2>
@@ -39,7 +41,7 @@ export default function AboutPage() {
               </div>
             ))}
           </dl>
-        </div>
+        </Reveal>
       </section>
 
       <CtaBand />

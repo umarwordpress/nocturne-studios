@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CtaBand, PageIntro } from "@/components/Sections";
+import { CtaBand, PageIntro, SectionHead } from "@/components/Sections";
 import { brandFeatures, links } from "@/lib/site";
+import { Reveal, Stagger, StaggerItem } from "@/components/motion/Motion";
 import styles from "../subpage.module.css";
 
 export const metadata: Metadata = {
@@ -34,6 +35,7 @@ export default function BrandsPage() {
   return (
     <>
       <PageIntro
+        eyebrow="For brands"
         title="For brands."
         dim="Pay for measured views."
         lede="Write one brief, set a budget and a rate, and let creators who fit your campaign take it from there. You see the same numbers they do."
@@ -48,19 +50,24 @@ export default function BrandsPage() {
 
       <section className="section">
         <div className="container">
-          <ul className="feature-grid">
+                    <SectionHead
+            eyebrow="What you get"
+            title="Creator reach, on terms you set."
+            lede="You decide the budget, the rate and the rules. We handle measurement, review and payouts, and show you the same numbers creators see."
+          />
+          <Stagger className="feature-grid">
             {brandFeatures.map((f) => (
-              <li key={f.title}>
+              <StaggerItem key={f.title} lift>
                 <h3>{f.title}</h3>
                 <p>{f.body}</p>
-              </li>
+              </StaggerItem>
             ))}
-          </ul>
+          </Stagger>
         </div>
       </section>
 
       <section className="section">
-        <div className={`container ${styles.twoCol}`}>
+        <Reveal className={`container ${styles.twoCol}`}>
           <div>
             <p className="eyebrow">The brief</p>
             <h2 className="h2">Everything a creator needs, before they join.</h2>
@@ -74,11 +81,11 @@ export default function BrandsPage() {
               <li key={f}>{f}</li>
             ))}
           </ul>
-        </div>
+        </Reveal>
       </section>
 
       <section className="section">
-        <div className={`container ${styles.twoCol}`}>
+        <Reveal className={`container ${styles.twoCol}`}>
           <div>
             <p className="eyebrow">Reporting</p>
             <h2 className="h2">Spend you can trace to a view.</h2>
@@ -95,7 +102,7 @@ export default function BrandsPage() {
               </div>
             ))}
           </dl>
-        </div>
+        </Reveal>
       </section>
 
       <CtaBand title="Plan your first campaign" />

@@ -1,93 +1,89 @@
-.hero {
-  padding-top: clamp(64px, 10vw, 140px);
-  padding-bottom: var(--section-y);
-}
-
-.heroTitle {
-  font-size: clamp(3.25rem, 1.5rem + 7vw, 7rem);
-  letter-spacing: -0.05em;
-}
-
-.tagline {
-  font-family: var(--font-head);
-  font-size: clamp(1.375rem, 1rem + 1.4vw, 2rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  margin-top: var(--s-4);
-}
-
-.heroBody {
-  color: var(--muted);
-  margin-top: var(--s-5);
-  max-width: 62ch;
-}
-
-.heroCtas {
-  margin-top: var(--s-7);
-}
-
-.heroPreview {
-  margin-top: var(--s-9);
-}
-
-@media (max-width: 720px) {
-  .br {
-    display: none;
-  }
-}
-
-/* Good to know */
-.facts {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--s-7);
-  max-width: 1000px;
-  margin: 0 auto;
-}
-
-.facts svg {
-  margin-bottom: var(--s-3);
-}
-
-.facts p {
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-}
-
-/* Capabilities */
-.capabilities {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--s-4);
-}
-
-.capabilities li {
-  padding: var(--s-6);
+/* Alternate sections sit on a white band so the page has rhythm. */
+.band {
+  background: linear-gradient(to bottom, var(--white), var(--panel));
+  border-block: 1px solid var(--line);
 }
 
 .iconTile {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--r-md);
   background: var(--accent-tint);
   color: var(--accent);
   margin-bottom: var(--s-5);
 }
 
-.capabilities h3 {
+/* Why us */
+.facts {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s-4);
+}
+
+.facts li {
+  padding: var(--s-6);
+}
+
+.facts h3,
+.bentoCard h3 {
   font-size: var(--fs-lg);
   margin-bottom: var(--s-2);
 }
 
-.capabilities p {
+.facts p,
+.bentoCard p {
   color: var(--steel);
   font-size: var(--fs-sm);
+}
+
+.more {
+  margin-top: var(--s-6);
+}
+
+/* Platform bento: wide, narrow / narrow, wide */
+.bento {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s-4);
+}
+
+.bentoCard {
+  position: relative;
+  overflow: hidden;
+  padding: var(--s-7) var(--s-6);
+  min-height: 240px;
+}
+
+.bentoCard:nth-child(1),
+.bentoCard:nth-child(4) {
+  grid-column: span 2;
+}
+
+.bentoCard:nth-child(1) {
+  background: linear-gradient(135deg, #ffffff 40%, var(--accent-tint));
+}
+
+.bentoCard:nth-child(4) {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.bentoCard:nth-child(4) p {
+  color: var(--on-ink-muted);
+}
+
+.bentoCard:nth-child(4) .iconTile {
+  background: #1d2733;
+  color: var(--accent-on-ink);
+}
+
+.bentoCard p {
+  max-width: 44ch;
 }
 
 /* Transparency */
@@ -98,8 +94,8 @@
   align-items: center;
 }
 
-.trust .lede {
-  margin-top: var(--s-5);
+.trust :global(.section-head) {
+  margin-bottom: 0;
 }
 
 .trustLink {
@@ -107,8 +103,7 @@
 }
 
 @media (max-width: 1000px) {
-  .facts,
-  .capabilities {
+  .facts {
     grid-template-columns: 1fr 1fr;
   }
 }
@@ -118,16 +113,29 @@
     grid-template-columns: 1fr;
     gap: var(--s-7);
   }
+
+  .bento {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .bentoCard:nth-child(1),
+  .bentoCard:nth-child(4) {
+    grid-column: span 2;
+  }
 }
 
 @media (max-width: 560px) {
   .facts,
-  .capabilities {
+  .bento {
     grid-template-columns: 1fr;
-    gap: var(--s-5);
   }
 
-  .facts {
-    gap: var(--s-6);
+  .bentoCard:nth-child(1),
+  .bentoCard:nth-child(4) {
+    grid-column: auto;
+  }
+
+  .bentoCard {
+    min-height: 0;
   }
 }

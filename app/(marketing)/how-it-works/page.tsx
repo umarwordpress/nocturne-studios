@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { CtaBand, FaqList, MeasurementExample, PageIntro, Steps } from "@/components/Sections";
+import { CtaBand, FaqList, MeasurementExample, PageIntro, SectionHead, Steps } from "@/components/Sections";
 import { faqs, links } from "@/lib/site";
+import { Reveal } from "@/components/motion/Motion";
 import styles from "../subpage.module.css";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function HowItWorksPage() {
   return (
     <>
       <PageIntro
+        eyebrow="The process"
         title="How it works."
         dim="A campaign, start to finish."
         lede="Every campaign follows the same path, and both sides can see where it stands at each step."
@@ -38,12 +40,17 @@ export default function HowItWorksPage() {
 
       <section className="section">
         <div className="container">
+          <SectionHead
+            eyebrow="Four stages"
+            title="Brief, post, measure, pay."
+            lede="Each stage has an owner and a status. Nothing moves to the next stage without the checks the previous one requires."
+          />
           <Steps />
         </div>
       </section>
 
       <section className="section">
-        <div className={`container ${styles.twoCol}`}>
+        <Reveal className={`container ${styles.twoCol}`}>
           <div>
             <p className="eyebrow">Campaign status</p>
             <h2 className="h2">Clear dates, clear states.</h2>
@@ -60,11 +67,11 @@ export default function HowItWorksPage() {
               </div>
             ))}
           </dl>
-        </div>
+        </Reveal>
       </section>
 
       <section className="section">
-        <div className={`container ${styles.twoCol}`}>
+        <Reveal className={`container ${styles.twoCol}`}>
           <div>
             <p className="eyebrow">Measurement</p>
             <h2 className="h2">We count the change, not the total.</h2>
@@ -75,14 +82,12 @@ export default function HowItWorksPage() {
             </p>
           </div>
           <MeasurementExample />
-        </div>
+        </Reveal>
       </section>
 
       <section className="section">
         <div className="container">
-          <div className="section-head">
-            <h2 className="h2">Questions about the process.</h2>
-          </div>
+          <SectionHead eyebrow="FAQ" title="Questions about the process." />
           <FaqList items={faqs.slice(1, 5)} />
         </div>
       </section>

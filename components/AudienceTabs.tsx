@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import { brandFeatures, creatorFeatures, links } from "@/lib/site";
 import styles from "./AudienceTabs.module.css";
 
@@ -55,20 +56,36 @@ export default function AudienceTabs() {
               className={styles.tab}
               onClick={() => setActive(i)}
             >
-              {t.label}
+              {i === active && (
+                <motion.span layoutId="audience-pill" className={styles.pill} transition={{ type: "spring", bounce: 0.2, duration: 0.5 }} />
+              )}
+              <span className={styles.tabLabel}>{t.label}</span>
             </button>
           ))}
         </div>
       </div>
 
-      <div role="tabpanel" id={`panel-${tab.id}`} aria-labelledby={`tab-${tab.id}`} className={styles.panel}>
+      <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={tab.id}
+        role="tabpanel"
+        id={`panel-${tab.id}`}
+        aria-labelledby={`tab-${tab.id}`}
+        className={styles.panel}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8 }}
+        transition={{ duration: 0.3 }}
+      >
         <h3 className={styles.title}>{tab.title}</h3>
         <ul className={styles.grid}>
-          {tab.features.map((f) => (
+          {tab.features.map((f, i) => (
             <li key={f.title} className="card">
-              <p>
-                <strong>{f.title}.</strong> <span className="dim">{f.body}</span>
-              </p>
+              <span className={`${styles.num} num`} aria-hidden="true">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <h4>{f.title}</h4>
+              <p>{f.body}</p>
             </li>
           ))}
         </ul>
@@ -80,7 +97,8 @@ export default function AudienceTabs() {
             {tab.more.label}
           </Link>
         </div>
-      </div>
+      </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

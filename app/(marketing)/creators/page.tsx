@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import ProductPreview from "@/components/ProductPreview";
-import { CtaBand, PageIntro } from "@/components/Sections";
+import { CtaBand, PageIntro, SectionHead } from "@/components/Sections";
 import { creatorFeatures, links } from "@/lib/site";
+import { Reveal, Stagger, StaggerItem } from "@/components/motion/Motion";
 import styles from "../subpage.module.css";
 
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default function CreatorsPage() {
   return (
     <>
       <PageIntro
+        eyebrow="For creators"
         title="For creators."
         dim="Campaigns with the rules written down."
         lede="See the brand, the rate, the deadline and what counts before you join. Then track every video and every amount until it's paid."
@@ -41,29 +43,37 @@ export default function CreatorsPage() {
 
       <section className="section">
         <div className="container">
-          <ul className="feature-grid">
+                    <SectionHead
+            eyebrow="What you get"
+            title="Everything you need to earn from a campaign."
+            lede="From finding a brief that fits your channel to withdrawing what you've earned, each step is in one workspace and every number has a source."
+          />
+          <Stagger className="feature-grid">
             {creatorFeatures.map((f) => (
-              <li key={f.title}>
+              <StaggerItem key={f.title} lift>
                 <h3>{f.title}</h3>
                 <p>{f.body}</p>
-              </li>
+              </StaggerItem>
             ))}
-          </ul>
+          </Stagger>
         </div>
       </section>
 
       <section className="section">
         <div className="container">
-          <div className="section-head">
-            <p className="eyebrow">Your workspace</p>
-            <h2 className="h2">Every video, every amount, in one place.</h2>
-          </div>
-          <ProductPreview />
+          <SectionHead
+            eyebrow="Your workspace"
+            title="Every video, every amount, in one place."
+            lede="Your dashboard shows each submitted video with its reported and eligible views, the last sync time and the earning it has produced so far."
+          />
+          <Reveal>
+            <ProductPreview />
+          </Reveal>
         </div>
       </section>
 
       <section className="section">
-        <div className={`container ${styles.twoCol}`}>
+        <Reveal className={`container ${styles.twoCol}`}>
           <div>
             <p className="eyebrow">Earnings</p>
             <h2 className="h2">Know exactly what you can withdraw.</h2>
@@ -80,11 +90,11 @@ export default function CreatorsPage() {
               </div>
             ))}
           </dl>
-        </div>
+        </Reveal>
       </section>
 
       <section className="section">
-        <div className={`container ${styles.twoCol}`}>
+        <Reveal className={`container ${styles.twoCol}`}>
           <div>
             <p className="eyebrow">Getting started</p>
             <h2 className="h2">What you&apos;ll need.</h2>
@@ -94,7 +104,7 @@ export default function CreatorsPage() {
               <li key={r}>{r}</li>
             ))}
           </ul>
-        </div>
+        </Reveal>
       </section>
 
       <CtaBand title="Find your first campaign" />

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import ContactForm from "@/components/ContactForm";
 import { PageIntro } from "@/components/Sections";
 import { contactEmail } from "@/lib/site";
+import { Reveal } from "@/components/motion/Motion";
 import styles from "../subpage.module.css";
 
 export const metadata: Metadata = {
@@ -14,12 +15,13 @@ export default function ContactPage() {
   return (
     <>
       <PageIntro
+        eyebrow="Contact"
         title="Talk to us."
         dim="We reply by email."
         lede="Planning a campaign, or have a question about your account? Send us a message and we'll reply by email."
       />
       <section className="section">
-        <div className={`container ${styles.twoCol}`}>
+        <Reveal className={`container ${styles.twoCol}`}>
           <div>
             <h2 className="h2">Prefer email?</h2>
             <p className="lede">
@@ -31,7 +33,7 @@ export default function ContactPage() {
             </p>
           </div>
           <ContactForm />
-        </div>
+        </Reveal>
       </section>
     </>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
 import Logo from "./Logo";
 import { links, navLinks } from "@/lib/site";
 import styles from "./SiteHeader.module.css";
@@ -10,6 +11,10 @@ import styles from "./SiteHeader.module.css";
 export default function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const { scrollY, scrollYProgress } = useScroll();
+  useMotionValueEvent(scrollY, "change", (y) => setScrolled(y > 8));
 
   // Close the mobile menu on Escape.
   useEffect(() => {
@@ -22,16 +27,20 @@ export default function SiteHeader() {
   const close = () => setOpen(false);
 
   return (
-    <header className={styles.header}>
+    <header className={styles.header} data-scrolled={scrolled || open}>
+      <motion.span className={styles.progress} style={{ scaleX: scrollYProgress }} aria-hidden="true" />
       <div className={`container ${styles.bar}`}>
         <Logo />
 
         <nav aria-label="Main" className={styles.nav}>
-          <ul>
+          <ul onMouseLeave={() => setHovered(null)}>
             {navLinks.map((l) => (
-              <li key={l.href}>
+              <li key={l.href} onMouseEnter={() => setHovered(l.href)}>
                 <Link href={l.href} aria-current={pathname === l.href ? "page" : undefined}>
-                  {l.label}
+                  {hovered === l.href && (
+                    <motion.span layoutId="nav-hover" className={styles.hoverPill} transition={{ type: "spring", bounce: 0.15, duration: 0.4 }} />
+                  )}
+                  <span className={styles.navLabel}>{l.label}</span>
                 </Link>
               </li>
             ))}
@@ -64,11 +73,16 @@ export default function SiteHeader() {
         </div>
       </div>
 
-      <nav
+      <AnimatePresence>
+      {open && (
+      <motion.nav
         id="mobile-menu"
         aria-label="Mobile"
         className={styles.mobile}
-        hidden={!open}
+        initial={{ opacity: 0, height: 0 }}
+        animate={{ opacity: 1, height: "auto" }}
+        exit={{ opacity: 0, height: 0 }}
+        transition={{ duration: 0.25 }}
       >
         <ul className="container">
           {navLinks.map((l) => (
@@ -87,7 +101,9 @@ export default function SiteHeader() {
             <a href={links.login}>Log in</a>
           </li>
         </ul>
-      </nav>
+      </motion.nav>
+      )}
+      </AnimatePresence>
     </header>
   );
 }

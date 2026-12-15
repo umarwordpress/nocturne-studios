@@ -29,10 +29,24 @@
   color: var(--text);
 }
 
+.tab {
+  position: relative;
+}
+
 .tab[aria-selected="true"] {
-  background: var(--white);
   color: var(--text);
+}
+
+.pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--white);
   box-shadow: 0 1px 2px rgb(3 3 3 / 0.08), 0 4px 12px -4px rgb(3 3 3 / 0.18);
+}
+
+.tabLabel {
+  position: relative;
 }
 
 .title {
@@ -51,8 +65,31 @@
 
 .grid li {
   padding: var(--s-6);
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+
+.grid li:hover {
+  transform: translateY(-4px);
+}
+
+.num {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: var(--s-4);
+}
+
+.grid h4 {
+  font-family: var(--font-head);
   font-size: var(--fs-lg);
-  line-height: 1.45;
+  letter-spacing: -0.02em;
+  margin-bottom: var(--s-2);
+}
+
+.grid p {
+  color: var(--steel);
+  font-size: var(--fs-sm);
 }
 
 .actions {
@@ -67,6 +104,5 @@
 
   .grid li {
     padding: var(--s-5);
-    font-size: var(--fs-base);
   }
 }
