@@ -6,9 +6,23 @@ import { db, schema } from "./db";
 
 const from = process.env.MAIL_FROM ?? "Nocturne Media <no-reply@nocturnemedia.net>";
 // SMTP_URL like smtps://user:pass@smtp.example.com:465 — works with any provider (Resend, SES, Postmark, Gmail…).
-const transport = process.env.SMTP_URL ? nodemailer.createTransport(process.env.SMTP_URL) : null;
+// Tolerates stray spaces or quotes from a pasted env value.
+const smtpUrl = process.env.SMTP_URL?.trim().replace(/^(["'])(.*)\1$/, "$2") || null;
+let transport: ReturnType<typeof nodemailer.createTransport> | null | undefined;
+
+// Created on first send, not at import: a bad SMTP_URL must not break `next build`.
+function getTransport() {
+  if (transport === undefined) {
+    if (smtpUrl && !/^smtps?:\/\//i.test(smtpUrl)) {
+      throw new Error("SMTP_URL must look like smtps://USER:PASSWORD@HOST:465");
+    }
+    transport = smtpUrl ? nodemailer.createTransport(smtpUrl) : null;
+  }
+  return transport;
+}
 
 export async function sendMail(to: string, subject: string, text: string) {
+  const transport = getTransport();
   if (!transport) {
     if (process.env.NODE_ENV === "production") {
       // Never pretend an email went out: a user would wait forever for a link.
