@@ -104,8 +104,14 @@ reviews it at `/admin/earnings` (Approve at the calculated amount, Adjust to ano
 The approved amount is frozen in `approved_minor`, can't take a campaign past its budget, and only then
 counts toward the withdrawable balance.
 
-Not built yet: payment-provider payouts, file uploads,
-notifications, and the admin user/brand management screens.
+Email notifications (`notify` in `lib/email.ts`) go out after the response for: campaign approved or
+rejected (brand), withdrawal approved/paid/rejected, view report rejected, and earning approved/adjusted/rejected
+(creator). A failed email is logged and never undoes the change.
+
+Platform rules (minimum withdrawal per currency, shortest and longest campaign) are edited at `/admin/settings`
+and stored in `platform_settings`; until an admin saves them, the defaults in `lib/data.ts` apply.
+
+Not built yet: payment-provider payouts, file uploads, and the admin user/brand management screens.
 
 ## Contact form → CRM webhook
 

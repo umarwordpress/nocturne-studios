@@ -1,5 +1,8 @@
 import "server-only";
 import nodemailer from "nodemailer";
+import { after } from "next/server";
+import { eq } from "drizzle-orm";
+import { db, schema } from "./db";
 
 const from = process.env.MAIL_FROM ?? "Nocturne Media <no-reply@nocturnemedia.net>";
 // SMTP_URL like smtps://user:pass@smtp.example.com:465 — works with any provider (Resend, SES, Postmark, Gmail…).
@@ -15,4 +18,19 @@ export async function sendMail(to: string, subject: string, text: string) {
     return;
   }
   await transport.sendMail({ from, to, subject, text });
+}
+
+/**
+ * Emails a user about something that already happened, after the response is sent.
+ * A mail failure is logged, never thrown: the change it reports is already saved.
+ */
+export function notify(userId: string, subject: string, text: string) {
+  after(async () => {
+    try {
+      const u = await db.query.user.findFirst({ where: eq(schema.user.id, userId), columns: { email: true } });
+      if (u) await sendMail(u.email, subject, `${text}\n\n${process.env.NEXT_PUBLIC_APP_URL ?? ""}\n`);
+    } catch (e) {
+      console.error(`[email] notify ${userId} failed:`, e);
+    }
+  });
 }

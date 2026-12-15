@@ -15,6 +15,8 @@ import { validatePayout } from "@/lib/payout";
 import { syncVideos } from "@/lib/video-sync";
 import { liveStatus, toCampaignRow, validateCampaign, validateSettings, type CampaignValues } from "@/lib/campaign-schema";
 import { requireBrand, requireCreator, requireUser } from "@/lib/session";
+import { formatMoney } from "@/lib/format";
+import { notify } from "@/lib/email";
 
 export type ActionState = {
   ok?: string;
@@ -358,6 +360,14 @@ export async function reviewCampaignAction(_: ActionState, form: FormData): Prom
       before: { status: c.status },
       after: { status },
     });
+    const b = await tx.query.brandProfiles.findFirst({ where: eq(schema.brandProfiles.id, c.brandId) });
+    if (b) {
+      notify(
+        b.ownerId,
+        decision === "approve" ? `Campaign approved: ${c.title}` : `Campaign needs changes: ${c.title}`,
+        decision === "approve" ? `"${c.title}" is approved and now ${status}.` : `"${c.title}" was not approved.\n\nReason: ${reason}`,
+      );
+    }
     return { ok: decision === "approve" ? `Approved. The campaign is now ${status}.` : "Rejected. The brand can see your reason." };
   });
   revalidatePath("/admin", "layout");
@@ -406,6 +416,16 @@ export async function processWithdrawalAction(_: ActionState, form: FormData): P
       before: { status: w.status },
       after: { status, amountMinor: w.amountMinor, currency: w.currency },
     });
+    const amount = formatMoney(w.amountMinor, w.currency);
+    notify(
+      w.creatorId,
+      `Withdrawal ${w.reference}: ${status}`,
+      decision === "paid"
+        ? `${amount} has been sent to your ${w.method} account. Transfer ID: ${note}`
+        : decision === "reject"
+          ? `Your request for ${amount} was rejected and the amount is back in your balance.\n\nReason: ${note}`
+          : `Your request for ${amount} is approved. We'll send the money shortly.`,
+    );
     return { ok: `${w.reference} is now ${status}.` };
   });
   revalidatePath("/admin", "layout");
@@ -455,6 +475,16 @@ export async function reviewViewReportAction(_: ActionState, form: FormData): Pr
       before: { status: r.status },
       after: { status, views: r.views, submissionId: r.submissionId },
     });
+    if (decision === "reject") {
+      const v = await tx.query.videoSubmissions.findFirst({ where: eq(schema.videoSubmissions.id, r.submissionId) });
+      if (v) {
+        notify(
+          v.creatorId,
+          "Your view report was not accepted",
+          `We couldn't verify the views you reported for ${v.url}.\n\nReason: ${reason}\n\nYou can send a new screenshot from Videos.`,
+        );
+      }
+    }
     return { ok: decision === "approve" ? `Approved ${r.views.toLocaleString("en-US")} views.` : "Rejected. The creator can see your reason." };
   });
   revalidatePath("/admin", "layout");
@@ -534,6 +564,13 @@ export async function reviewEarningAction(_: ActionState, form: FormData): Promi
       before: { earningStatus: s.earningStatus, calculatedMinor: calculated },
       after: { earningStatus: status, approvedMinor: decision === "reject" ? null : amount, currency: c.currency },
     });
+    notify(
+      s.creatorId,
+      `Earning ${status.toLowerCase()}: ${c.title}`,
+      decision === "reject"
+        ? `Your earning for ${s.url} was rejected.\n\nReason: ${reason}`
+        : `${formatMoney(amount, c.currency)} for ${s.url} is ${status.toLowerCase()} and can be withdrawn.${reason ? `\n\nNote: ${reason}` : ""}`,
+    );
     return { ok: decision === "reject" ? "Rejected. The creator can see your reason." : `${status}. It now counts toward the creator's balance.` };
   });
   revalidatePath("/admin", "layout");
