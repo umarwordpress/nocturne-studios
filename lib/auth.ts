@@ -24,7 +24,8 @@ export const auth = betterAuth({
       await sendMail(
         user.email,
         "Reset your Nocturne Media password",
-        `Hi ${user.name},\n\nUse this link to set a new password. It expires in 1 hour.\n\n${url}\n\nIf you didn't ask for this, you can ignore this email.`,
+        `Hi ${user.name},\n\nWe got a request to reset your password. The link expires in 1 hour.\n\nIf you didn't ask for this, you can ignore this email. Your password won't change.`,
+        { label: "Set a new password", url },
       );
     },
   },
@@ -37,8 +38,23 @@ export const auth = betterAuth({
       await sendMail(
         user.email,
         "Confirm your Nocturne Media email",
-        `Hi ${user.name},\n\nConfirm your email to finish creating your account:\n\n${url}\n\nThe link expires in 24 hours.`,
+        `Hi ${user.name},\n\nConfirm your email to finish setting up your Nocturne Media account. The link expires in 24 hours.\n\nIf you didn't create an account, you can ignore this email.`,
+        { label: "Confirm email", url },
       );
+    },
+    afterEmailVerification: async (user) => {
+      const role = (user as { role?: string }).role;
+      // The email is already verified: a failed welcome mail must not fail the request.
+      await sendMail(
+        user.email,
+        "Welcome to Nocturne Media",
+        `Hi ${user.name},\n\nYour email is confirmed and your account is ready.\n\n${
+          role === "brand"
+            ? "Next: finish your company details, then create your first campaign. You set the budget and rate per 1,000 views, and we review it before it goes live."
+            : "Next: browse campaigns and join one. Post your video, then submit its link. You earn for the views it gets."
+        }`,
+        { label: "Go to your dashboard", url: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/login` },
+      ).catch((e) => console.error("[email] welcome failed:", e));
     },
   },
 
