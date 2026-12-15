@@ -1,42 +1,11 @@
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-  gap: var(--s-5);
-  align-items: start;
+.earning {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
 }
 
-/* Grid items default to min-width:auto, which lets wide tables push the page sideways. */
-.layout > * {
-  min-width: 0;
-}
-
-.side {
+.actions {
   display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-}
-
-.full {
-  width: 100%;
-  margin-top: var(--s-4);
-}
-
-.center {
-  text-align: center;
-}
-
-.cardTitle {
-  font-size: 1.0625rem;
-  font-weight: 600;
-  margin-bottom: var(--s-2);
-}
-
-@media (max-width: 960px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-
-  .side {
-    order: -1;
-  }
+  flex-wrap: wrap;
+  gap: var(--s-2);
 }

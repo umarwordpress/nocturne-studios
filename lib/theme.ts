@@ -4,7 +4,7 @@
 export type ThemePref = "dark" | "light" | "system";
 
 const KEY = "nm-theme";
-const DEFAULT: ThemePref = "dark";
+const DEFAULT: ThemePref = "light";
 const listeners = new Set<() => void>();
 
 function read(): ThemePref {
@@ -56,7 +56,7 @@ export const themeStore = {
 };
 
 /**
- * Inline script for the first paint, so a light-theme user never sees a dark flash.
+ * Inline script for the first paint, so a dark-theme user never sees a light flash.
  * Kept tiny and self-contained because it runs before any bundle loads.
  */
-export const themeBootScript = `try{var p=localStorage.getItem("${KEY}")||"${DEFAULT}";if(p==="system")p=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.appTheme=p==="light"?"light":"dark"}catch(e){}`;
+export const themeBootScript = `try{var p=localStorage.getItem("${KEY}")||"${DEFAULT}";if(p==="system")p=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.appTheme=p==="dark"?"dark":"light"}catch(e){}`;

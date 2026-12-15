@@ -21,9 +21,27 @@ export default async function CreatorHome() {
   const syncErrors = subs.filter((s) => !s.sync.ok);
   const counted = subs.filter((s) => s.status !== "Rejected");
 
+  // Same four states as the wallet in the product preview; a new account shows zeros.
+  const walletRows = wallets.length
+    ? wallets
+    : [{ currency: "USD" as const, estimated: 0, pending: 0, available: 0, withdrawn: 0 }];
+
   return (
     <>
-      <PageHeader person={user.name} title="Home" />
+      <PageHeader
+        title="Overview"
+        description={`Welcome back, ${user.name}. Here is where every video and every amount stands.`}
+        actions={
+          <>
+            <Link href="/creator/campaigns" className="btn btn-secondary">
+              Discover campaigns
+            </Link>
+            <Link href="/creator/videos" className="btn btn-primary">
+              <Icon name="plus" size={16} /> Submit video
+            </Link>
+          </>
+        }
+      />
 
       {syncErrors.length > 0 && (
         // One notice, not one per video: the details live on the Videos page.
@@ -38,97 +56,100 @@ export default async function CreatorHome() {
         </Callout>
       )}
 
-      <div className={styles.layout}>
-        <div>
-          <StatGrid>
-            <Stat label="Reported views" value={formatNumber(counted.reduce((t, s) => t + s.reported, 0))} />
-            <Stat label="Eligible views" value={formatNumber(counted.reduce((t, s) => t + s.eligible, 0))} />
-            <Stat label="Videos" value={subs.length} note={`${joined.size} campaigns joined`} />
-          </StatGrid>
+      {walletRows.map((w) => (
+        <StatGrid key={w.currency}>
+          <Stat label="Estimated" value={formatMoney(w.estimated, w.currency)} note="Not withdrawable" />
+          <Stat label="Pending review" value={formatMoney(w.pending, w.currency)} note="Awaiting checks" />
+          <Stat label="Available" value={formatMoney(w.available, w.currency)} note="Approved" tone="success" />
+          <Stat label="Withdrawn" value={formatMoney(w.withdrawn, w.currency)} note="All time" />
+        </StatGrid>
+      ))}
 
-          <Panel
-            title="Recent videos"
-            description="Eligible views are what each campaign pays for."
-            actions={<Link href="/creator/videos" className="text-link">All videos</Link>}
-            flush
-          >
-            {subs.length === 0 ? (
-              <EmptyState
-                title="No videos yet"
-                body="Join a campaign, publish your video, then submit its link."
-                action={<Link href="/creator/campaigns" className="btn btn-secondary">Browse campaigns</Link>}
-              />
-            ) : (
-            <Table caption="Recent videos">
-              <thead>
-                <tr>
-                  <th>Video</th>
-                  <th className="r">Eligible views</th>
-                  <th className="r">Earning</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {subs.slice(0, 5).map((s) => (
-                  <tr key={s.id}>
-                    <td className="wrap">
-                      <span className={ui.cellTitle}>{s.title}</span>
-                      <span className={ui.cellMeta}>{s.campaign.title}</span>
-                    </td>
-                    <td className="r num">{formatNumber(s.eligible)}</td>
-                    <td className="r">
+      <Panel
+        title="Submitted videos"
+        description={`${formatNumber(counted.reduce((t, s) => t + s.reported, 0))} reported views, ${formatNumber(
+          counted.reduce((t, s) => t + s.eligible, 0),
+        )} eligible. Eligible views are what each campaign pays for.`}
+        actions={<Link href="/creator/videos" className="text-link">All videos</Link>}
+        flush
+      >
+        {subs.length === 0 ? (
+          <EmptyState
+            title="No videos yet"
+            body="Join a campaign, publish your video, then submit its link."
+            action={<Link href="/creator/campaigns" className="btn btn-secondary">Browse campaigns</Link>}
+          />
+        ) : (
+          <Table caption="Submitted videos">
+            <thead>
+              <tr>
+                <th>Video</th>
+                <th className="r">Reported</th>
+                <th className="r">Eligible</th>
+                <th className="r">Earning</th>
+                <th className="r">Last sync</th>
+              </tr>
+            </thead>
+            <tbody>
+              {subs.slice(0, 6).map((s) => (
+                <tr key={s.id}>
+                  <td className="wrap">
+                    <span className={ui.cellTitle}>{s.title}</span>
+                    <span className={ui.cellMeta}>{s.campaign.title}</span>
+                  </td>
+                  <td className="r num">{formatNumber(s.reported)}</td>
+                  <td className="r num">{formatNumber(s.eligible)}</td>
+                  <td className="r">
+                    <span className={styles.earning}>
                       <Money minor={s.earningMinor} currency={s.currency} />
-                    </td>
-                    <td>
                       <Badge status={s.earningStatus} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-            )}
-          </Panel>
-        </div>
+                    </span>
+                  </td>
+                  <td className={`r ${ui.cellMeta}`}>
+                    {s.sync.lastSuccessAt ? formatDateTime(s.sync.lastSuccessAt) : "Not synced yet"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Panel>
 
-        <aside className={styles.side}>
-          {wallets.map((w) => (
-            <section key={w.currency} className={ui.card}>
-              <p className={ui.cardLabel}>Available balance · {w.currency}</p>
-              <p className={`${ui.balanceValue} num`}>{formatMoney(w.available, w.currency)}</p>
-              <p className={ui.cardSub}>
-                {formatMoney(w.estimated + w.pending, w.currency)} estimated or pending
-              </p>
-              <Link href="/creator/earnings" className={`btn btn-secondary ${styles.full}`}>
-                Go to earnings
-              </Link>
-            </section>
-          ))}
+      <div className={ui.twoCol}>
+        <Panel
+          title="Active campaigns"
+          description={`${joined.size} joined in total.`}
+          actions={<Link href="/creator/campaigns" className="text-link">Discover</Link>}
+        >
+          {active.length ? (
+            <ul className={ui.list}>
+              {active.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/creator/campaigns/${c.id}`} className={ui.cellTitle}>
+                    {c.title}
+                  </Link>
+                  <span className={ui.cellMeta}>Ends {formatDateTime(c.endsAt)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={ui.cardSub}>You haven&apos;t joined an active campaign yet.</p>
+          )}
+        </Panel>
 
-          <section className={ui.card}>
-            <h2 className={styles.cardTitle}>Submit videos</h2>
-            <Link href="/creator/videos" className={`btn btn-secondary ${styles.full}`}>
-              <Icon name="plus" size={16} /> Add video
+        <Panel
+          title="Withdraw earnings"
+          description="Only approved amounts can be withdrawn, once you pass the minimum threshold."
+        >
+          <div className={styles.actions}>
+            <Link href="/creator/earnings" className="btn btn-secondary">
+              View earnings
             </Link>
-          </section>
-
-          <section className={ui.card}>
-            <h2 className={styles.cardTitle}>Active campaigns</h2>
-            {active.length ? (
-              <ul className={ui.list}>
-                {active.map((c) => (
-                  <li key={c.id}>
-                    <Link href={`/creator/campaigns/${c.id}`} className={ui.cellTitle}>
-                      {c.title}
-                    </Link>
-                    <span className={ui.cellMeta}>Ends {formatDateTime(c.endsAt)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className={ui.cardSub}>You haven&apos;t joined an active campaign yet.</p>
-            )}
-          </section>
-        </aside>
+            <Link href="/creator/withdrawals" className="btn btn-primary">
+              Request payout
+            </Link>
+          </div>
+        </Panel>
       </div>
     </>
   );

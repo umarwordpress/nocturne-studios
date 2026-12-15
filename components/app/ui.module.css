@@ -10,33 +10,8 @@
 
 .pageHeader h1 {
   font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
-  font-weight: 600;
-}
-
-.kicker {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.kickerAvatar {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #1ea1ed, #0b6fb3);
-  color: #fff;
-  font-weight: 600;
-  font-size: 1.25rem;
-}
-
-.kickerName {
-  display: block;
-  font-size: var(--fs-sm);
-  color: var(--steel);
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 .pageDesc {
@@ -63,20 +38,22 @@
   gap: var(--s-2);
 }
 
-/* Stats */
-/* One rhythm for the whole workspace: every card sits on the same 16px gutter,
-   across and down, so stat columns and two-column panels line up. */
+/* Stats: one bordered strip split by hairlines, like the wallet row in the
+   product preview. Flex-grow fills every row, so a wrapped row has no gaps. */
 .statGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--s-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
   margin-bottom: var(--s-4);
+  background: var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
 }
 
 .stat {
+  flex: 1 1 200px;
   background: var(--white);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-card);
   padding: var(--s-5);
 }
 
@@ -92,7 +69,7 @@
   font-size: clamp(1.25rem, 0.95rem + 0.7vw, 1.6rem);
   white-space: nowrap;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   margin-top: var(--s-1);
 }
 
@@ -402,14 +379,9 @@ td.cellMeta {
 }
 
 @media (max-width: 600px) {
-  .statGrid {
-    grid-template-columns: 1fr 1fr;
-    gap: var(--s-2);
-  }
-
   .stat {
+    flex-basis: 140px;
     padding: var(--s-4);
-    border-radius: var(--r-md);
   }
 
   .stat dd {

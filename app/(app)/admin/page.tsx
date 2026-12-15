@@ -16,7 +16,7 @@ export default async function AdminOverview() {
 
   return (
     <>
-      <PageHeader title="Platform overview" description="What needs attention first, then how live campaigns are running." />
+      <PageHeader title="Overview" description="What needs attention first, then how live campaigns are running." />
 
       <StatGrid>
         <Stat label="Campaign approvals" value={o.pendingApprovals.length} note="Waiting for review" tone={o.pendingApprovals.length ? "warning" : undefined} />

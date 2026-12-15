@@ -10,29 +10,30 @@ import styles from "./AppShell.module.css";
 
 export type Role = "creator" | "brand" | "admin";
 
-type NavItem = { href: string; label: string; icon: IconName };
+// `label` is the short name for the mobile tab bar; `full` is shown in the sidebar.
+type NavItem = { href: string; label: string; icon: IconName; full?: string };
 
 // Only screens that exist are listed; the rest of the spec's nav arrives with the backend.
 const nav: Record<Role, NavItem[]> = {
   creator: [
-    { href: "/creator/dashboard", label: "Home", icon: "home" },
-    { href: "/creator/campaigns", label: "Campaigns", icon: "campaign" },
-    { href: "/creator/videos", label: "Videos", icon: "posts" },
+    { href: "/creator/dashboard", label: "Home", icon: "home", full: "Overview" },
+    { href: "/creator/campaigns", label: "Campaigns", icon: "campaign", full: "Discover campaigns" },
+    { href: "/creator/videos", label: "Videos", icon: "posts", full: "My videos" },
     { href: "/creator/earnings", label: "Earnings", icon: "earnings" },
-    { href: "/creator/withdrawals", label: "Payouts", icon: "wallet" },
+    { href: "/creator/withdrawals", label: "Payouts", icon: "wallet", full: "Withdrawals" },
   ],
   brand: [
-    { href: "/brand/dashboard", label: "Home", icon: "home" },
-    { href: "/brand/campaigns", label: "Campaigns", icon: "campaign" },
-    { href: "/brand/campaigns/new", label: "Create", icon: "plus" },
+    { href: "/brand/dashboard", label: "Home", icon: "home", full: "Overview" },
+    { href: "/brand/campaigns", label: "Campaigns", icon: "campaign", full: "My campaigns" },
+    { href: "/brand/campaigns/new", label: "Create", icon: "plus", full: "New campaign" },
   ],
   admin: [
-    { href: "/admin", label: "Home", icon: "home" },
+    { href: "/admin", label: "Home", icon: "home", full: "Overview" },
     { href: "/admin/approvals", label: "Approvals", icon: "review" },
     { href: "/admin/users", label: "Users", icon: "users" },
-    { href: "/admin/views", label: "Views", icon: "chart" },
+    { href: "/admin/views", label: "Views", icon: "chart", full: "View reports" },
     { href: "/admin/earnings", label: "Earnings", icon: "earnings" },
-    { href: "/admin/withdrawals", label: "Payouts", icon: "wallet" },
+    { href: "/admin/withdrawals", label: "Payouts", icon: "wallet", full: "Withdrawals" },
   ],
 };
 
@@ -198,45 +199,50 @@ export default function AppShell({
         Skip to content
       </a>
 
-      <header className={styles.topbar}>
+      <aside className={styles.sidebar}>
         <Link href={roleHome[role]} className={styles.logo}>
           <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
             <path d="M11.13 1A10 10 0 1 0 20.63 13.68A8 8 0 1 1 11.13 1Z" fill="currentColor" />
           </svg>
-          <span>NOCTURNE</span>
+          <span>
+            Nocturne <span className={styles.logoLight}>Media</span>
+          </span>
         </Link>
 
         <nav aria-label={`${roleLabel[role]} navigation`} className={styles.tabs}>
+          <p className={styles.sideTitle}>{roleLabel[role]}</p>
           <ul>
             {nav[role].map((item) => (
               <li key={item.href}>
                 <Link href={item.href} aria-current={item.href === active ? "page" : undefined}>
                   <span className={styles.tabIcon}>
-                    <Icon name={item.icon} size={20} />
+                    <Icon name={item.icon} size={18} />
                   </span>
                   <span className={styles.tabLabel}>{item.label}</span>
+                  <span className={styles.tabFull}>{item.full ?? item.label}</span>
                 </Link>
               </li>
             ))}
           </ul>
         </nav>
 
-        <div className={styles.right}>
+        <div className={styles.account}>
           <ProfileMenu role={role} account={account} email={email} pathname={pathname} />
+          <div className={styles.accountWho}>
+            <strong>{account}</strong>
+            <span>{roleLabel[role]} account</span>
+          </div>
         </div>
-      </header>
+      </aside>
 
       <div className={styles.stage}>
         <main id="app-main" className={styles.main}>
           {demo && (
             <div className={styles.demo} role="note">
-              <span className={styles.demoIcon} aria-hidden="true">
-                <Icon name="info" size={18} />
+              <span className="badge-demo">Demo data</span>
+              <span className={styles.demoText}>
+                This environment is seeded with fictional brands, creators and amounts. No real money moves.
               </span>
-              <div className={styles.demoText}>
-                <strong>Demo data</strong>
-                <span>This environment is seeded with fictional brands, creators and amounts. No real money moves.</span>
-              </div>
             </div>
           )}
           {children}

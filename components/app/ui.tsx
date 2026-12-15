@@ -7,32 +7,12 @@ export function PageHeader({
   description,
   back,
   actions,
-  person,
 }: {
   title: string;
   description?: React.ReactNode;
   back?: { href: string; label: string };
   actions?: React.ReactNode;
-  /** Shows an avatar and the account name above the title, as on a home screen. */
-  person?: string;
 }) {
-  const heading = person ? (
-    <div className={styles.kicker}>
-      <span className={styles.kickerAvatar} aria-hidden="true">
-        {person
-          .split(" ")
-          .map((w) => w[0])
-          .slice(0, 2)
-          .join("")}
-      </span>
-      <div>
-        <span className={styles.kickerName}>{person}</span>
-        <h1>{title}</h1>
-      </div>
-    </div>
-  ) : (
-    <h1>{title}</h1>
-  );
   return (
     <header className={styles.pageHeader}>
       <div>
@@ -41,7 +21,7 @@ export function PageHeader({
             ← {back.label}
           </Link>
         )}
-        {heading}
+        <h1>{title}</h1>
         {description && <p className={styles.pageDesc}>{description}</p>}
       </div>
       {actions && <div className={styles.headerActions}>{actions}</div>}
