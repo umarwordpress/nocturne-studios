@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { WithdrawalRequestForm } from "@/components/app/Forms";
 import { ProfileForm } from "@/components/app/Settings";
 import { Badge, Callout, EmptyState, Money, PageHeader, Panel, Table, ui } from "@/components/app/ui";
-import { getPayoutAccount, getWallets, getWithdrawals, MIN_WITHDRAWAL_MINOR } from "@/lib/data";
+import { getPayoutAccount, getPlatformSettings, getWallets, getWithdrawals } from "@/lib/data";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { maskAccount, payoutMethods } from "@/lib/payout";
 import { requireCreator } from "@/lib/session";
@@ -12,10 +12,11 @@ export const metadata: Metadata = { title: "Withdrawals" };
 
 export default async function Withdrawals() {
   const { user } = await requireCreator();
-  const [wallets, history, account] = await Promise.all([
+  const [wallets, history, account, settings] = await Promise.all([
     getWallets(user.id),
     getWithdrawals(user.id),
     getPayoutAccount(user.id),
+    getPlatformSettings(),
   ]);
   const withBalance = wallets
     .filter((w) => w.available > 0)
@@ -23,7 +24,7 @@ export default async function Withdrawals() {
       currency: w.currency,
       available: w.available,
       availableLabel: formatMoney(w.available, w.currency),
-      minimum: formatMoney(MIN_WITHDRAWAL_MINOR[w.currency], w.currency),
+      minimum: formatMoney(settings.minWithdrawalMinor[w.currency], w.currency),
     }));
 
   return (

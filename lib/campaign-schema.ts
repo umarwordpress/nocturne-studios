@@ -5,9 +5,9 @@ import { parseMoneyToMinor } from "./earnings.ts";
 import type { Currency } from "./format";
 import { platforms, type Platform } from "./platforms.ts";
 
-// shortcut: duration limits are hard-coded; move to admin Platform Settings in Phase 3.
-export const MIN_DAYS = 1;
-export const MAX_DAYS = 30;
+/** Campaign length limits. Admins change them in Platform settings; these are the defaults. */
+export type DurationLimits = { minDays: number; maxDays: number };
+export const DEFAULT_LIMITS: DurationLimits = { minDays: 1, maxDays: 30 };
 
 export type CampaignValues = {
   title: string;
@@ -51,7 +51,7 @@ export const lines = (v: string) =>
     .slice(0, 20)
     .map((l) => l.slice(0, 200));
 
-export function validateCampaign(v: CampaignValues, now: number): CampaignErrors {
+export function validateCampaign(v: CampaignValues, now: number, limits: DurationLimits = DEFAULT_LIMITS): CampaignErrors {
   const e: CampaignErrors = {};
   const title = v.title.trim();
   if (title.length < 5 || title.length > 120) e.title = "Give the campaign a title (5–120 characters).";
@@ -71,7 +71,9 @@ export function validateCampaign(v: CampaignValues, now: number): CampaignErrors
   if (Number.isNaN(end)) e.endsAt = "Choose an end date and time.";
   else if (!Number.isNaN(start)) {
     const days = (end - start) / 86_400_000;
-    if (days < MIN_DAYS || days > MAX_DAYS) e.endsAt = `Campaigns run between ${MIN_DAYS} and ${MAX_DAYS} days.`;
+    if (days < limits.minDays || days > limits.maxDays) {
+      e.endsAt = `Campaigns run between ${limits.minDays} and ${limits.maxDays} days.`;
+    }
   }
   if (!v.platforms.length || !v.platforms.every((p) => (platforms as readonly string[]).includes(p))) {
     e.platforms = "Choose at least one platform.";
@@ -106,4 +108,24 @@ export function liveStatus<S extends string>(c: { status: S; startsAt: Date | st
   if ((c.status === "Scheduled" || c.status === "Active") && end <= now) return "Expired" as S;
   if (c.status === "Scheduled" && start <= now) return "Active" as S;
   return c.status;
+}
+
+export type PlatformSettings = DurationLimits & { minWithdrawalMinor: Record<Currency, number> };
+
+/** Validates the admin Platform settings form. Money is typed in major units ("10", "2000"). */
+export function validateSettings(v: { minUsd: string; minPkr: string; minDays: string; maxDays: string }) {
+  const fe: Record<string, string> = {};
+  const usd = parseMoneyToMinor(v.minUsd);
+  const pkr = parseMoneyToMinor(v.minPkr);
+  const day = (t: string) => (/^\d{1,3}$/.test(t.trim()) ? Number(t) : NaN);
+  const minDays = day(v.minDays);
+  const maxDays = day(v.maxDays);
+  if (!usd) fe.minUsd = "Enter a minimum greater than zero, e.g. 10.";
+  if (!pkr) fe.minPkr = "Enter a minimum greater than zero, e.g. 2000.";
+  if (!(minDays >= 1 && minDays <= 365)) fe.minDays = "Use a whole number of days between 1 and 365.";
+  if (!(maxDays >= 1 && maxDays <= 365)) fe.maxDays = "Use a whole number of days between 1 and 365.";
+  else if (minDays > maxDays) fe.maxDays = "The longest campaign can't be shorter than the shortest.";
+  if (Object.keys(fe).length) return { fieldErrors: fe };
+  const settings: PlatformSettings = { minDays, maxDays, minWithdrawalMinor: { USD: usd!, PKR: pkr! } };
+  return { settings };
 }

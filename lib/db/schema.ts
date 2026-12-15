@@ -298,6 +298,23 @@ export const withdrawalRequests = pgTable(
   (t) => [index().on(t.creatorId), check("withdrawal_amount_positive", sql`${t.amountMinor} > 0`)],
 );
 
+// ---------- Settings ----------
+
+/** Single row (id = 1) of admin-editable platform rules. Missing row means the defaults in lib/data.ts. */
+export const platformSettings = pgTable(
+  "platform_settings",
+  {
+    id: integer().primaryKey().default(1),
+    minWithdrawalUsdMinor: integer().notNull(),
+    minWithdrawalPkrMinor: integer().notNull(),
+    minCampaignDays: integer().notNull(),
+    maxCampaignDays: integer().notNull(),
+    updatedBy: text().references(() => user.id),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("platform_settings_single_row", sql`${t.id} = 1`)],
+);
+
 // ---------- Audit ----------
 
 /** Every admin action touching money, campaign rules or account status lands here. */

@@ -4,12 +4,11 @@ import { useActionState, useId, useState } from "react";
 import { createCampaignAction } from "@/app/(app)/actions";
 import {
   emptyCampaign,
-  MAX_DAYS,
-  MIN_DAYS,
   pkt,
   validateCampaign,
   type CampaignErrors,
   type CampaignValues,
+  type DurationLimits,
 } from "@/lib/campaign-schema";
 import { parseMoneyToMinor } from "@/lib/earnings";
 import { isManual, platforms } from "@/lib/platforms";
@@ -19,7 +18,7 @@ import styles from "./Forms.module.css";
 
 type Key = keyof CampaignValues;
 
-export default function CampaignForm() {
+export default function CampaignForm({ limits }: { limits: DurationLimits }) {
   const id = useId();
   const [v, setV] = useState<CampaignValues>(emptyCampaign);
   const [clientErrors, setClientErrors] = useState<CampaignErrors>({});
@@ -31,7 +30,7 @@ export default function CampaignForm() {
   const set = (k: Key) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const next = { ...v, [k]: e.target.value };
     setV(next);
-    if (checked) setClientErrors(validateCampaign(next, Date.now()));
+    if (checked) setClientErrors(validateCampaign(next, Date.now(), limits));
   };
 
   const rate = parseMoneyToMinor(v.rate);
@@ -40,7 +39,7 @@ export default function CampaignForm() {
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     setChecked(true);
-    const found = validateCampaign(v, Date.now());
+    const found = validateCampaign(v, Date.now(), limits);
     setClientErrors(found);
     const first = Object.keys(found)[0];
     if (first) {
@@ -107,7 +106,7 @@ export default function CampaignForm() {
           "endsAt",
           "Ends (Pakistan time)",
           <input type="datetime-local" {...props("endsAt")} />,
-          !Number.isNaN(pkt(v.endsAt)) ? `Ends ${formatDateTime(new Date(pkt(v.endsAt)).toISOString())}` : `${MIN_DAYS}–${MAX_DAYS} days`,
+          !Number.isNaN(pkt(v.endsAt)) ? `Ends ${formatDateTime(new Date(pkt(v.endsAt)).toISOString())}` : `${limits.minDays}–${limits.maxDays} days`,
         )}
       </div>
 
@@ -125,7 +124,7 @@ export default function CampaignForm() {
                 onChange={(e) => {
                   const next = { ...v, platforms: e.target.checked ? [...v.platforms, p] : v.platforms.filter((x) => x !== p) };
                   setV(next);
-                  if (checked) setClientErrors(validateCampaign(next, Date.now()));
+                  if (checked) setClientErrors(validateCampaign(next, Date.now(), limits));
                 }}
               />
               <PlatformIcon platform={p} size={18} /> {p}

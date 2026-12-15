@@ -105,3 +105,20 @@ test("earning approval: only after the campaign ends, reports reviewed, within b
   assert.match(checkEarningApproval({ ...ok, amountMinor: -1 })!, /zero or more/);
   assert.equal(checkEarningApproval({ ...ok, amountMinor: 0 }), null);
 });
+
+import { validateSettings, DEFAULT_LIMITS } from "./campaign-schema.ts";
+
+test("platform settings: parses money to minor units and checks day limits", () => {
+  const ok = validateSettings({ minUsd: "10", minPkr: "2,000", minDays: "3", maxDays: "45" });
+  assert.deepEqual(ok.settings, { minDays: 3, maxDays: 45, minWithdrawalMinor: { USD: 1000, PKR: 200000 } });
+  const bad = validateSettings({ minUsd: "0", minPkr: "abc", minDays: "10", maxDays: "5" });
+  assert.deepEqual(Object.keys(bad.fieldErrors ?? {}).sort(), ["maxDays", "minPkr", "minUsd"]);
+  assert.ok(validateSettings({ minUsd: "1", minPkr: "1", minDays: "0", maxDays: "5" }).fieldErrors?.minDays);
+});
+
+test("campaign duration uses the given limits", () => {
+  const now = Date.parse("2026-12-01T00:00:00+05:00");
+  const v = { ...emptyCampaign, title: "Winter launch", summary: "x".repeat(40), rate: "2", budget: "100", guidelines: "Show the product", startsAt: "2026-12-02T00:00", endsAt: "2027-01-12T00:00" };
+  assert.ok(validateCampaign(v, now, DEFAULT_LIMITS).endsAt);
+  assert.equal(validateCampaign(v, now, { minDays: 1, maxDays: 60 }).endsAt, undefined);
+});

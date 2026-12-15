@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import CampaignForm from "@/components/app/CampaignForm";
 import { PageHeader, Panel } from "@/components/app/ui";
+import { getPlatformSettings } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Create campaign" };
 
-export default function NewCampaign() {
+export default async function NewCampaign() {
+  const settings = await getPlatformSettings();
   return (
     <>
       <PageHeader
@@ -14,7 +16,7 @@ export default function NewCampaign() {
       />
       <Panel>
         <div style={{ paddingTop: 24 }}>
-          <CampaignForm />
+          <CampaignForm limits={settings} />
         </div>
       </Panel>
     </>

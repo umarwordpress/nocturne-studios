@@ -10,10 +10,10 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { checkEarningApproval, checkWithdrawal, parseMoneyToMinor } from "@/lib/earnings";
 import { imageType, isManual, MAX_PROOF_BYTES, parseVideoUrl, parseViews } from "@/lib/platforms";
-import { getCampaign, getWallets, MIN_WITHDRAWAL_MINOR } from "@/lib/data";
+import { getCampaign, getPlatformSettings, getWallets } from "@/lib/data";
 import { validatePayout } from "@/lib/payout";
 import { syncVideos } from "@/lib/video-sync";
-import { liveStatus, toCampaignRow, validateCampaign, type CampaignValues } from "@/lib/campaign-schema";
+import { liveStatus, toCampaignRow, validateCampaign, validateSettings, type CampaignValues } from "@/lib/campaign-schema";
 import { requireBrand, requireCreator, requireUser } from "@/lib/session";
 
 export type ActionState = {
@@ -178,7 +178,7 @@ export async function requestWithdrawalAction(_: ActionState, form: FormData): P
     const account = await tx.query.payoutAccounts.findFirst({ where: eq(schema.payoutAccounts.creatorId, user.id) });
     if (!account) return { error: "Add a payout account first.", values };
     const available = (await getWallets(user.id)).find((w) => w.currency === currency)?.available ?? 0;
-    const problem = checkWithdrawal(amountMinor, available, MIN_WITHDRAWAL_MINOR[currency]);
+    const problem = checkWithdrawal(amountMinor, available, (await getPlatformSettings()).minWithdrawalMinor[currency]);
     if (problem) return { fieldErrors: { amount: problem }, values };
 
     const reference = `WD-${randomBytes(4).toString("hex").toUpperCase()}`;
@@ -248,7 +248,7 @@ export async function createCampaignAction(_: ActionState, form: FormData): Prom
   const { brand } = await requireBrand();
   const intent = str(form, "intent") === "draft" ? "draft" : "submit";
   const values = campaignValues(form);
-  const errors = validateCampaign(values, Date.now());
+  const errors = validateCampaign(values, Date.now(), await getPlatformSettings());
   if (Object.keys(errors).length) return { fieldErrors: errors as Record<string, string> };
 
   const [row] = await db
@@ -540,6 +540,38 @@ export async function reviewEarningAction(_: ActionState, form: FormData): Promi
   revalidatePath("/creator", "layout");
   revalidatePath("/brand", "layout");
   return result;
+}
+
+export async function updatePlatformSettingsAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await requireUser("admin");
+  const { settings, fieldErrors } = validateSettings({
+    minUsd: str(form, "minUsd"),
+    minPkr: str(form, "minPkr"),
+    minDays: str(form, "minDays"),
+    maxDays: str(form, "maxDays"),
+  });
+  if (!settings) return { fieldErrors };
+  const before = await getPlatformSettings();
+  const row = {
+    minWithdrawalUsdMinor: settings.minWithdrawalMinor.USD,
+    minWithdrawalPkrMinor: settings.minWithdrawalMinor.PKR,
+    minCampaignDays: settings.minDays,
+    maxCampaignDays: settings.maxDays,
+    updatedBy: admin.id,
+  };
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.platformSettings).values({ id: 1, ...row }).onConflictDoUpdate({ target: schema.platformSettings.id, set: row });
+    await tx.insert(schema.auditLogs).values({
+      actorId: admin.id,
+      action: "settings.update",
+      entityType: "platform_settings",
+      entityId: "1",
+      before,
+      after: settings,
+    });
+  });
+  revalidatePath("/", "layout");
+  return { ok: "Platform settings saved. They apply to new campaigns and withdrawal requests." };
 }
 
 export async function updateAdminProfileAction(_: ActionState, form: FormData): Promise<ActionState> {

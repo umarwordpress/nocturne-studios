@@ -6,12 +6,22 @@ import { and, count, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "./db";
 import { earningMinor, eligibleViews, reportedViews, type Snapshot } from "./earnings";
 import type { Currency } from "./format";
-import { liveStatus } from "./campaign-schema";
+import { DEFAULT_LIMITS, liveStatus, type PlatformSettings } from "./campaign-schema";
 
 const { campaigns, brandProfiles, videoSubmissions, videoMetricSnapshots, campaignJoins, withdrawalRequests, user } = schema;
 
-// shortcut: minimum withdrawals are constants; move to an admin-editable settings table in Phase 3.
-export const MIN_WITHDRAWAL_MINOR: Record<Currency, number> = { USD: 1000, PKR: 200000 };
+const DEFAULT_MIN_WITHDRAWAL: Record<Currency, number> = { USD: 1000, PKR: 200000 };
+
+/** Admin-editable platform rules, or the defaults until an admin saves them. */
+export async function getPlatformSettings(): Promise<PlatformSettings> {
+  const row = await db.query.platformSettings.findFirst();
+  if (!row) return { ...DEFAULT_LIMITS, minWithdrawalMinor: DEFAULT_MIN_WITHDRAWAL };
+  return {
+    minDays: row.minCampaignDays,
+    maxDays: row.maxCampaignDays,
+    minWithdrawalMinor: { USD: row.minWithdrawalUsdMinor, PKR: row.minWithdrawalPkrMinor },
+  };
+}
 
 export type CampaignStatus = (typeof schema.campaignStatuses)[number];
 export type EarningStatus = (typeof videoSubmissions.$inferSelect)["earningStatus"];
