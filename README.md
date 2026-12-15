@@ -59,7 +59,7 @@ lib/
 | ------- | ------ |
 | Creator | `/creator/dashboard`, `/creator/campaigns`, `/creator/campaigns/[id]`, `/creator/videos`, `/creator/earnings`, `/creator/withdrawals`, `/creator/settings` |
 | Brand   | `/brand/dashboard`, `/brand/campaigns`, `/brand/campaigns/[id]`, `/brand/campaigns/new`, `/brand/settings` |
-| Admin   | `/admin`, `/admin/approvals`, `/admin/views`, `/admin/earnings`, `/admin/withdrawals`, `/admin/settings` |
+| Admin   | `/admin`, `/admin/approvals`, `/admin/users`, `/admin/views`, `/admin/earnings`, `/admin/withdrawals`, `/admin/settings` |
 | Auth    | `/register`, `/login`, `/verify-email`, `/forgot-password`, `/reset-password`, `/onboarding/brand` |
 
 - **Auth:** Better Auth (email + password, required email verification, password reset).
@@ -111,7 +111,10 @@ rejected (brand), withdrawal approved/paid/rejected, view report rejected, and e
 Platform rules (minimum withdrawal per currency, shortest and longest campaign) are edited at `/admin/settings`
 and stored in `platform_settings`; until an admin saves them, the defaults in `lib/data.ts` apply.
 
-Not built yet: payment-provider payouts, file uploads, and the admin user/brand management screens.
+Brands start as Pending and are verified or rejected at `/admin/users` (audit-logged, brand emailed); a rejected
+brand that saves its profile goes back to Pending. The same page lists every creator.
+
+Not built yet: payment-provider payouts, screenshot storage outside Postgres, and suspending accounts.
 
 ## Contact form → CRM webhook
 

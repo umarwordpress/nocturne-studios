@@ -277,16 +277,27 @@ export function ViewReportReview({ reportId }: { reportId: string }) {
   );
 }
 
-export function ReviewActions({ campaignId, subject }: { campaignId: string; subject: string }) {
+/** Approve / reject-with-reason form. Defaults to campaign review; pass another admin action and its id field to reuse it. */
+export function ReviewActions({
+  entityId,
+  subject,
+  action = reviewCampaignAction,
+  idName = "campaignId",
+}: {
+  entityId: string;
+  subject: string;
+  action?: (state: ActionState, form: FormData) => Promise<ActionState>;
+  idName?: string;
+}) {
   const id = useId();
-  const [state, run, pending] = useActionState(reviewCampaignAction, null);
+  const [state, run, pending] = useActionState(action, null);
   const [rejecting, setRejecting] = useState(false);
 
   if (state?.ok) return <Result state={state} />;
 
   return (
     <form action={run} className={`${styles.form} ${styles.review}`}>
-      <input type="hidden" name="campaignId" value={campaignId} />
+      <input type="hidden" name={idName} value={entityId} />
       {rejecting && (
         <div className={styles.field}>
           <label htmlFor={`${id}-r`}>Reason for rejecting {subject}</label>

@@ -59,7 +59,7 @@ export default async function Approvals() {
               </ul>
             </div>
           </div>
-          <ReviewActions campaignId={c.id} subject={`“${c.title}”`} />
+          <ReviewActions entityId={c.id} subject={`“${c.title}”`} />
         </Panel>
       ))}
     </>

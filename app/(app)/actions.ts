@@ -307,8 +307,9 @@ export async function updateBrandProfileAction(_: ActionState, form: FormData): 
   if (v.phone && !PHONE.test(v.phone)) fe.phone = "Use digits, spaces and an optional +.";
   if (Object.keys(fe).length) return { fieldErrors: fe };
 
-  // A verified brand changing its legal name goes back to review.
   const legalChanged = (brand.legalName ?? "") !== v.legalName;
+  // A verified brand changing its legal name, or a rejected brand fixing its profile, goes back to review.
+  const toReview = (legalChanged && brand.verification === "Verified") || brand.verification === "Rejected";
   await db
     .update(schema.brandProfiles)
     .set({
@@ -319,11 +320,11 @@ export async function updateBrandProfileAction(_: ActionState, form: FormData): 
       contactName: v.contactName,
       phone: v.phone || null,
       country: v.country || null,
-      ...(legalChanged && brand.verification === "Verified" ? { verification: "Pending" as const } : {}),
+      ...(toReview ? { verification: "Pending" as const } : {}),
     })
     .where(and(eq(schema.brandProfiles.id, brand.id), eq(schema.brandProfiles.ownerId, user.id)));
   revalidatePath("/brand", "layout");
-  return { ok: legalChanged && brand.verification === "Verified" ? "Saved. Your legal name change is back in review." : "Profile saved." };
+  return { ok: toReview ? "Saved. Your brand is back in review." : "Profile saved." };
 }
 
 // ---------- Admin ----------
@@ -609,6 +610,44 @@ export async function updatePlatformSettingsAction(_: ActionState, form: FormDat
   });
   revalidatePath("/", "layout");
   return { ok: "Platform settings saved. They apply to new campaigns and withdrawal requests." };
+}
+
+export async function reviewBrandAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await requireUser("admin");
+  const brandId = str(form, "brandId");
+  const decision = str(form, "decision");
+  const reason = str(form, "reason");
+  if (!isUuid(brandId)) return { error: "Brand not found." };
+  if (decision !== "approve" && decision !== "reject") return { error: "Choose approve or reject." };
+  if (decision === "reject" && (reason.length < 10 || reason.length > 1000)) {
+    return { fieldErrors: { reason: "Tell the brand what to fix (10 characters minimum)." } };
+  }
+  const result = await db.transaction(async (tx) => {
+    const [b] = await tx.select().from(schema.brandProfiles).where(eq(schema.brandProfiles.id, brandId)).for("update");
+    if (!b || b.verification !== "Pending") return { error: "This brand has already been reviewed. Refresh the page." };
+    const verification = decision === "approve" ? "Verified" : "Rejected";
+    await tx.update(schema.brandProfiles).set({ verification }).where(eq(schema.brandProfiles.id, brandId));
+    await tx.insert(schema.auditLogs).values({
+      actorId: admin.id,
+      action: `brand.${decision}`,
+      entityType: "brand",
+      entityId: brandId,
+      reason: reason || null,
+      before: { verification: b.verification },
+      after: { verification },
+    });
+    notify(
+      b.ownerId,
+      decision === "approve" ? "Your brand is verified" : "Brand verification needs changes",
+      decision === "approve"
+        ? `${b.brandName} is now verified on Nocturne Media.`
+        : `We couldn't verify ${b.brandName}.\n\nReason: ${reason}\n\nUpdate your brand profile and it will go back to review.`,
+    );
+    return { ok: decision === "approve" ? `${b.brandName} is verified.` : "Rejected. The brand has been emailed your reason." };
+  });
+  revalidatePath("/admin", "layout");
+  revalidatePath("/brand", "layout");
+  return result;
 }
 
 export async function updateAdminProfileAction(_: ActionState, form: FormData): Promise<ActionState> {

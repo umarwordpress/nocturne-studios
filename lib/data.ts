@@ -354,6 +354,31 @@ export async function getEarningsQueue() {
   });
 }
 
+/** Every brand and creator for the admin Users page, newest first. */
+export async function getAdminUsers() {
+  const [brands, creators, campaignCounts, videoCounts] = await Promise.all([
+    db
+      .select({ b: brandProfiles, email: user.email, emailVerified: user.emailVerified })
+      .from(brandProfiles)
+      .innerJoin(user, eq(user.id, brandProfiles.ownerId))
+      .orderBy(desc(brandProfiles.createdAt)),
+    db
+      .select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, createdAt: user.createdAt, p: schema.creatorProfiles })
+      .from(user)
+      .leftJoin(schema.creatorProfiles, eq(schema.creatorProfiles.userId, user.id))
+      .where(eq(user.role, "creator"))
+      .orderBy(desc(user.createdAt)),
+    db.select({ id: campaigns.brandId, n: count() }).from(campaigns).groupBy(campaigns.brandId),
+    db.select({ id: videoSubmissions.creatorId, n: count() }).from(videoSubmissions).groupBy(videoSubmissions.creatorId),
+  ]);
+  const campaignsBy = new Map(campaignCounts.map((r) => [r.id, r.n]));
+  const videosBy = new Map(videoCounts.map((r) => [r.id, r.n]));
+  return {
+    brands: brands.map(({ b, email, emailVerified }) => ({ ...b, email, emailVerified, campaigns: campaignsBy.get(b.id) ?? 0 })),
+    creators: creators.map((c) => ({ ...c, createdAt: c.createdAt.toISOString(), videos: videosBy.get(c.id) ?? 0 })),
+  };
+}
+
 export async function getAllWithdrawals() {
   const rows = await db
     .select({ w: withdrawalRequests, creatorName: user.name })
