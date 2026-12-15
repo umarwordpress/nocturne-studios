@@ -13,7 +13,8 @@ export default async function AdminOverview() {
   await requireUser("admin");
   const [o, reports] = await Promise.all([getAdminOverview(), getPendingViewReports()]);
   const SHOW = 5; // keep the two side-by-side panels a similar height
-  const live = o.campaigns.filter((c) => c.status === "Active");
+  // Approved campaigns that haven't ended: scheduled ones too, so "Already used" can be set before launch.
+  const live = o.campaigns.filter((c) => c.status === "Active" || c.status === "Scheduled" || c.status === "Paused");
 
   return (
     <>
@@ -109,9 +110,12 @@ export default async function AdminOverview() {
 
       <Panel
         title="Budget utilisation"
-        description="Active campaigns, estimated spend against budget. 'Already used' is budget spent before or outside the platform; it counts as approved spend."
+        description="Scheduled and active campaigns, estimated spend against budget. 'Already used' is budget spent before or outside the platform; it counts as approved spend."
         flush
       >
+        {live.length === 0 ? (
+          <EmptyState title="No live campaigns" body="Approved campaigns appear here until they end." />
+        ) : (
         <Table caption="Budget utilisation">
           <thead>
             <tr>
@@ -127,7 +131,9 @@ export default async function AdminOverview() {
               <tr key={c.id}>
                 <td>
                   <span className={ui.cellTitle}>{c.title}</span>
-                  <span className={ui.cellMeta}>{c.brand.name}</span>
+                  <span className={ui.cellMeta}>
+                    {c.brand.name} · {c.status}
+                  </span>
                 </td>
                 <td>
                   <Meter value={c.estimatedSpend} max={c.budgetMinor} label={`${c.title} budget used`} />
@@ -143,6 +149,7 @@ export default async function AdminOverview() {
             ))}
           </tbody>
         </Table>
+        )}
       </Panel>
     </>
   );
