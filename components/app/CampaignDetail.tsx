@@ -4,7 +4,7 @@ import { Icon, PlatformIcon, type IconName } from "@/components/Icons";
 import { isManual } from "@/lib/platforms";
 import { JoinCampaignButton } from "@/components/app/Forms";
 import { BrandMark, Meter } from "@/components/app/ui";
-import { getCampaign, getJoinedCampaignIds } from "@/lib/data";
+import { getCampaign, getJoinStatuses } from "@/lib/data";
 import { requireCreator } from "@/lib/session";
 import { earningMinor } from "@/lib/earnings";
 import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/format";
@@ -15,7 +15,8 @@ export default async function CampaignDetail({ id, inModal = false }: { id: stri
   const { user } = await requireCreator();
   const c = await getCampaign(id);
   // Creators only see campaigns that are open to them.
-  const joined = c ? (await getJoinedCampaignIds(user.id)).has(c.id) : false;
+  const join = c ? (await getJoinStatuses(user.id)).get(c.id) : undefined;
+  const joined = join === "Approved";
   if (!c || (c.status !== "Active" && c.status !== "Scheduled" && !joined)) notFound();
   const usedPct = Math.min(100, Math.round((c.estimatedSpend / c.budgetMinor) * 100));
   const exampleViews = 10000;
@@ -76,9 +77,7 @@ export default async function CampaignDetail({ id, inModal = false }: { id: stri
         <div>
           <dt>Ends</dt>
           <dd>{formatDate(c.endsAt)}</dd>
-          <dd className={styles.small}>
-            {usedPct}% of budget used · {c.participants} {c.participants === 1 ? "participant" : "participants"}
-          </dd>
+          <dd className={styles.small}>{c.participants} {c.participants === 1 ? "participant" : "participants"}</dd>
         </div>
         <div>
           <dt>Platforms</dt>
@@ -89,8 +88,9 @@ export default async function CampaignDetail({ id, inModal = false }: { id: stri
           </dd>
         </div>
         <div>
-          <dt>Pay type</dt>
-          <dd>Per view</dd>
+          <dt>Total budget</dt>
+          <dd className="num">{formatMoney(c.budgetMinor, c.currency)}</dd>
+          <dd className={styles.small}>{usedPct}% used</dd>
         </div>
         <div>
           <dt>Payout</dt>
@@ -181,7 +181,15 @@ export default async function CampaignDetail({ id, inModal = false }: { id: stri
         ) : (
           <JoinCampaignButton
             campaignId={c.id}
-            disabledReason={c.status === "Scheduled" ? `Opens ${formatDateTime(c.startsAt)}.` : undefined}
+            disabledReason={
+              join === "Pending"
+                ? "Request sent. You can submit videos once the brand approves you."
+                : join === "Rejected"
+                  ? "The brand declined your request for this campaign."
+                  : c.status === "Scheduled"
+                    ? `Opens ${formatDateTime(c.startsAt)}.`
+                    : undefined
+            }
           />
         )}
       </div>

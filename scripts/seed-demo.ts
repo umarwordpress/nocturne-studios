@@ -88,7 +88,7 @@ try {
       const uid = userId.get(s.creatorId)!;
       if (!joins.has(cid + uid)) {
         joins.add(cid + uid);
-        await tx`insert into campaign_joins (campaign_id, creator_id, joined_at) values (${cid}, ${uid}, ${s.submittedAt})`;
+        await tx`insert into campaign_joins (campaign_id, creator_id, joined_at, status) values (${cid}, ${uid}, ${s.submittedAt}, ${"Approved"})`;
       }
       const sid = randomUUID();
       await tx`insert into video_submissions (id, campaign_id, creator_id, platform, video_id, url, title, status, earning_status,

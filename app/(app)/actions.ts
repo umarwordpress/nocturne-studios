@@ -51,9 +51,23 @@ export async function joinCampaignAction(campaignId: string): Promise<ActionStat
   if (!isUuid(campaignId)) return { error: "Campaign not found." };
   const c = await db.query.campaigns.findFirst({ where: eq(schema.campaigns.id, campaignId) });
   if (!c || liveStatus(c) !== "Active") return { error: "This campaign isn't open for new creators." };
-  await db.insert(schema.campaignJoins).values({ campaignId, creatorId: user.id }).onConflictDoNothing();
+  const [row] = await db
+    .insert(schema.campaignJoins)
+    .values({ campaignId, creatorId: user.id })
+    .onConflictDoNothing()
+    .returning({ status: schema.campaignJoins.status });
+  if (!row) return { error: "You've already asked to join this campaign." };
+  const brand = await db.query.brandProfiles.findFirst({ where: eq(schema.brandProfiles.id, c.brandId) });
+  if (brand) {
+    notify(
+      brand.ownerId,
+      `New join request: ${c.title}`,
+      `${user.name} asked to join "${c.title}". Approve or decline the request on the campaign page.`,
+    );
+  }
   revalidatePath("/creator", "layout");
-  return { ok: "You've joined. Publish your video, then submit its link." };
+  revalidatePath("/brand", "layout");
+  return { ok: "Request sent. You can submit videos once the brand approves you." };
 }
 
 /** Reads the views + screenshot pair that manual platforms need. */
@@ -90,7 +104,9 @@ export async function submitVideoAction(_: ActionState, form: FormData): Promise
   const joined = await db.query.campaignJoins.findFirst({
     where: and(eq(schema.campaignJoins.campaignId, campaignId), eq(schema.campaignJoins.creatorId, user.id)),
   });
-  if (!joined) return { error: "Join the campaign before submitting a video.", values };
+  if (joined?.status !== "Approved") {
+    return { error: joined ? "The brand hasn't approved you for this campaign yet." : "Join the campaign before submitting a video.", values };
+  }
 
   // Manual platforms need the starting view count now: it is the baseline earnings are measured from.
   const manual = isManual(video.platform);
@@ -285,6 +301,53 @@ export async function submitDraftAction(campaignId: string): Promise<ActionState
   revalidatePath("/brand", "layout");
   revalidatePath("/admin", "layout");
   return { ok: "Submitted for approval." };
+}
+
+export async function reviewJoinAction(campaignId: string, creatorId: string, decision: "approve" | "reject"): Promise<ActionState> {
+  const { user, brand } = await requireBrand();
+  if (decision !== "approve" && decision !== "reject") return { error: "Choose approve or decline." };
+  if (!isUuid(campaignId) || !creatorId) return { error: "Request not found." };
+  const c = await db.query.campaigns.findFirst({
+    where: and(eq(schema.campaigns.id, campaignId), eq(schema.campaigns.brandId, brand.id)),
+  });
+  if (!c) return { error: "Request not found." };
+  const status = decision === "approve" ? "Approved" : "Rejected";
+
+  const done = await db.transaction(async (tx) => {
+    const res = await tx
+      .update(schema.campaignJoins)
+      .set({ status, decidedAt: new Date() })
+      .where(
+        and(
+          eq(schema.campaignJoins.campaignId, c.id),
+          eq(schema.campaignJoins.creatorId, creatorId),
+          eq(schema.campaignJoins.status, "Pending"),
+        ),
+      )
+      .returning({ creatorId: schema.campaignJoins.creatorId });
+    if (!res.length) return false;
+    await tx.insert(schema.auditLogs).values({
+      actorId: user.id,
+      action: "campaign.join_review",
+      entityType: "campaign",
+      entityId: c.id,
+      before: { creatorId, status: "Pending" },
+      after: { creatorId, status },
+    });
+    return true;
+  });
+  if (!done) return { error: "This request was already decided." };
+
+  notify(
+    creatorId,
+    decision === "approve" ? `You're in: ${c.title}` : `Join request declined: ${c.title}`,
+    decision === "approve"
+      ? `${brand.brandName} approved you for "${c.title}". Publish your video, then submit its link from My videos.`
+      : `${brand.brandName} didn't approve your request to join "${c.title}". You can still join other campaigns.`,
+  );
+  revalidatePath("/brand", "layout");
+  revalidatePath("/creator", "layout");
+  return { ok: decision === "approve" ? "Approved." : "Declined." };
 }
 
 export async function updateBrandProfileAction(_: ActionState, form: FormData): Promise<ActionState> {

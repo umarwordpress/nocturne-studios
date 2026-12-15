@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { PlatformIcon } from "@/components/Icons";
 import { notFound } from "next/navigation";
-import { SubmitDraftButton } from "@/components/app/Forms";
+import { JoinReviewButtons, SubmitDraftButton } from "@/components/app/Forms";
 import { Badge, Callout, EmptyState, Meter, Money, PageHeader, Panel, Stat, StatGrid, Table, ui } from "@/components/app/ui";
-import { getCampaign } from "@/lib/data";
+import { getCampaign, getCampaignJoins } from "@/lib/data";
 import { requireBrand } from "@/lib/session";
 import { formatDateTime, formatMoney, formatNumber, formatRate } from "@/lib/format";
 
@@ -19,6 +19,8 @@ export default async function BrandCampaignReport({ params }: Props) {
   // A brand may only see its own campaigns.
   if (!c || c.brandId !== brand.id) notFound();
   const cur = c.currency;
+  const joins = await getCampaignJoins(c.id);
+  const waiting = joins.filter((j) => j.status === "Pending").length;
 
   return (
     <>
@@ -63,6 +65,48 @@ export default async function BrandCampaignReport({ params }: Props) {
           {formatMoney(c.remainingBudget, cur)} remaining of {formatMoney(c.budgetMinor, cur)}. The campaign stops
           accruing when the budget or the deadline is reached.
         </p>
+      </Panel>
+
+      <Panel
+        title="Join requests"
+        description={
+          waiting
+            ? `${waiting} ${waiting === 1 ? "creator is" : "creators are"} waiting. Approved creators can submit videos.`
+            : "Creators ask to join; approved creators can submit videos."
+        }
+        flush
+      >
+        {joins.length === 0 ? (
+          <EmptyState title="No requests yet" body="When a creator asks to join this campaign, they appear here." />
+        ) : (
+          <Table caption="Join requests">
+            <thead>
+              <tr>
+                <th>Creator</th>
+                <th>Requested</th>
+                <th className="r">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {joins.map((j) => (
+                <tr key={j.creatorId}>
+                  <td className="wrap">
+                    <span className={ui.cellTitle}>{j.channel ?? j.name}</span>
+                    {j.channel && <span className={ui.cellMeta}>{j.name}</span>}
+                  </td>
+                  <td className={ui.cellMeta}>{formatDateTime(j.joinedAt.toISOString())}</td>
+                  <td className="r">
+                    {j.status === "Pending" ? (
+                      <JoinReviewButtons campaignId={c.id} creatorId={j.creatorId} name={j.channel ?? j.name} />
+                    ) : (
+                      <Badge status={j.status} />
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
       </Panel>
 
       <Panel title="Submitted videos" flush>

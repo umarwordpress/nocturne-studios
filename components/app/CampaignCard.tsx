@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { PlatformIcon } from "@/components/Icons";
-import type { EnrichedCampaign } from "@/lib/data";
+import type { EnrichedCampaign, JoinStatus } from "@/lib/data";
 import { formatDate, formatMoney } from "@/lib/format";
 import { BrandMark } from "./ui";
 import styles from "./CampaignCard.module.css";
 
-export default function CampaignCard({ campaign: c, joined }: { campaign: EnrichedCampaign; joined: boolean }) {
+const joinTag: Record<JoinStatus, string> = { Approved: "Joined", Pending: "Request sent", Rejected: "Declined" };
+
+export default function CampaignCard({ campaign: c, join }: { campaign: EnrichedCampaign; join?: JoinStatus }) {
   const scheduled = c.status === "Scheduled";
   const usedPct = Math.min(100, Math.round((c.estimatedSpend / c.budgetMinor) * 100));
 
@@ -26,20 +28,21 @@ export default function CampaignCard({ campaign: c, joined }: { campaign: Enrich
           <span className={styles.meta}>
             Per view · {scheduled ? `Starts ${formatDate(c.startsAt)}` : `Ends ${formatDate(c.endsAt)}`}
           </span>
-          {(joined || scheduled) && <span className={styles.tag}>{joined ? "Joined" : "Opens soon"}</span>}
+          {(join || scheduled) && <span className={styles.tag}>{join ? joinTag[join] : "Opens soon"}</span>}
         </div>
       </div>
 
       <p className={styles.title}>{c.title}</p>
+      <p className={styles.budget}>
+        <span className="num">{formatMoney(c.budgetMinor, c.currency)}</span> budget · {100 - usedPct}% left ·{" "}
+        {c.participants} joined
+      </p>
 
       <div className={styles.bottom}>
         <div className={styles.platforms}>
           {c.platforms.map((p) => (
             <PlatformIcon key={p} platform={p} size={20} />
           ))}
-          <span className={styles.budget}>
-            {100 - usedPct}% budget left · {c.participants} joined
-          </span>
         </div>
         <div className={styles.rate}>
           <span className={`${styles.rateValue} num`}>{formatMoney(c.rateMinor, c.currency)}</span>

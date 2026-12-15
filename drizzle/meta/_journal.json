@@ -57,6 +57,13 @@
       "when": 1797360353727,
       "tag": "0007_campaign_participants_offset",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797360673131,
+      "tag": "0008_campaign_join_approval",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import CampaignCard from "@/components/app/CampaignCard";
 import { PageHeader, Segmented } from "@/components/app/ui";
-import { getJoinedCampaignIds, getMarketplace, type EnrichedCampaign } from "@/lib/data";
+import { getJoinStatuses, getMarketplace, type EnrichedCampaign } from "@/lib/data";
 import { requireCreator } from "@/lib/session";
 import styles from "./campaigns.module.css";
 
@@ -25,7 +25,7 @@ export default async function DiscoverCampaigns({ searchParams }: { searchParams
   const { sort } = await searchParams;
   const key: SortKey = sort && sort in sorts ? (sort as SortKey) : "ending";
   const { user } = await requireCreator();
-  const [joined, market] = await Promise.all([getJoinedCampaignIds(user.id), getMarketplace()]);
+  const [joined, market] = await Promise.all([getJoinStatuses(user.id), getMarketplace()]);
   const list = market.sort(sorts[key].fn);
 
   return (
@@ -38,7 +38,7 @@ export default async function DiscoverCampaigns({ searchParams }: { searchParams
       />
       <div className={styles.grid}>
         {list.map((c) => (
-          <CampaignCard key={c.id} campaign={c} joined={joined.has(c.id)} />
+          <CampaignCard key={c.id} campaign={c} join={joined.get(c.id)} />
         ))}
       </div>
     </>

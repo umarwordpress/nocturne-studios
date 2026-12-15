@@ -9,6 +9,7 @@ import {
   reviewViewReportAction,
   submitViewReportAction,
   reviewCampaignAction,
+  reviewJoinAction,
   setCampaignSpentAction,
   submitDraftAction,
   submitVideoAction,
@@ -55,7 +56,26 @@ function ActionButton({
 
 export function JoinCampaignButton({ campaignId, disabledReason }: { campaignId: string; disabledReason?: string }) {
   if (disabledReason) return <p className={styles.hint}>{disabledReason}</p>;
-  return <ActionButton run={() => joinCampaignAction(campaignId)} label="Join campaign" pendingLabel="Joining…" />;
+  return <ActionButton run={() => joinCampaignAction(campaignId)} label="Join campaign" pendingLabel="Sending request…" />;
+}
+
+/** Approve / decline one creator's request to join a brand's campaign. */
+export function JoinReviewButtons({ campaignId, creatorId, name }: { campaignId: string; creatorId: string; name: string }) {
+  const [state, setState] = useState<ActionState>(null);
+  const [pending, start] = useTransition();
+  const decide = (d: "approve" | "reject") => start(async () => setState(await reviewJoinAction(campaignId, creatorId, d)));
+  const off = pending || Boolean(state?.ok);
+  return (
+    <div className={styles.inline}>
+      <button type="button" className="btn btn-primary" disabled={off} onClick={() => decide("approve")} aria-label={`Approve ${name}`}>
+        Approve
+      </button>
+      <button type="button" className="btn btn-secondary" disabled={off} onClick={() => decide("reject")} aria-label={`Decline ${name}`}>
+        Decline
+      </button>
+      <Result state={state} />
+    </div>
+  );
 }
 
 export function SubmitDraftButton({ campaignId }: { campaignId: string }) {

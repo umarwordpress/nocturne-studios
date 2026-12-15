@@ -191,6 +191,9 @@ export const campaigns = pgTable(
   ],
 );
 
+export const joinStatuses = ["Pending", "Approved", "Rejected"] as const;
+
+// A creator asks to join; the campaign's brand approves before videos can be submitted.
 export const campaignJoins = pgTable(
   "campaign_joins",
   {
@@ -201,6 +204,8 @@ export const campaignJoins = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     joinedAt: createdAt(),
+    status: text({ enum: joinStatuses }).notNull().default("Pending"),
+    decidedAt: timestamp({ withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.campaignId, t.creatorId] })],
 );

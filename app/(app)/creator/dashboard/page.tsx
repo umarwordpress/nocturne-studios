@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/Icons";
+import CampaignCard from "@/components/app/CampaignCard";
 import { Badge, Callout, EmptyState, Money, PageHeader, Panel, Stat, StatGrid, Table, ui } from "@/components/app/ui";
-import { getCreatorSubmissions, getJoinedCampaignIds, getMarketplace, getWallets } from "@/lib/data";
+import { getCreatorSubmissions, getJoinStatuses, getMarketplace, getWallets } from "@/lib/data";
 import { requireCreator } from "@/lib/session";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import styles from "./home.module.css";
@@ -11,13 +12,20 @@ export const metadata: Metadata = { title: "Home" };
 
 export default async function CreatorHome() {
   const { user } = await requireCreator();
-  const [subs, wallets, joined, market] = await Promise.all([
+  const [subs, wallets, joins, market] = await Promise.all([
     getCreatorSubmissions(user.id),
     getWallets(user.id),
-    getJoinedCampaignIds(user.id),
+    getJoinStatuses(user.id),
     getMarketplace(),
   ]);
+  const joined = new Set([...joins].filter(([, s]) => s === "Approved").map(([id]) => id));
   const active = market.filter((c) => joined.has(c.id) && c.status === "Active");
+  const pending = market.filter((c) => joins.get(c.id) === "Pending");
+  // Campaigns the creator hasn't asked to join yet, soonest-ending first.
+  const open = market
+    .filter((c) => !joins.has(c.id))
+    .sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt))
+    .slice(0, 3);
   const syncErrors = subs.filter((s) => !s.sync.ok);
   const counted = subs.filter((s) => s.status !== "Rejected");
 
@@ -64,6 +72,22 @@ export default async function CreatorHome() {
           <Stat label="Withdrawn" value={formatMoney(w.withdrawn, w.currency)} note="All time" />
         </StatGrid>
       ))}
+
+      <Panel
+        title="Open campaigns"
+        description="Join one to ask the brand for a spot. Once they approve you, post your video and submit its link."
+        actions={<Link href="/creator/campaigns" className="text-link">All campaigns</Link>}
+      >
+        {open.length ? (
+          <div className={styles.grid}>
+            {open.map((c) => (
+              <CampaignCard key={c.id} campaign={c} />
+            ))}
+          </div>
+        ) : (
+          <p className={ui.cardSub}>No new campaigns right now. Check back soon.</p>
+        )}
+      </Panel>
 
       <Panel
         title="Submitted videos"
@@ -118,17 +142,19 @@ export default async function CreatorHome() {
       <div className={ui.twoCol}>
         <Panel
           title="Active campaigns"
-          description={`${joined.size} joined in total.`}
+          description={`${joined.size} joined${pending.length ? `, ${pending.length} waiting for brand approval` : ""}.`}
           actions={<Link href="/creator/campaigns" className="text-link">Discover</Link>}
         >
-          {active.length ? (
+          {active.length || pending.length ? (
             <ul className={ui.list}>
-              {active.map((c) => (
+              {[...active, ...pending].map((c) => (
                 <li key={c.id}>
                   <Link href={`/creator/campaigns/${c.id}`} className={ui.cellTitle}>
                     {c.title}
                   </Link>
-                  <span className={ui.cellMeta}>Ends {formatDateTime(c.endsAt)}</span>
+                  <span className={ui.cellMeta}>
+                    {joins.get(c.id) === "Pending" ? "Waiting for brand approval" : `Ends ${formatDateTime(c.endsAt)}`}
+                  </span>
                 </li>
               ))}
             </ul>

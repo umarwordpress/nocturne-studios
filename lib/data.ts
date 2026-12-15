@@ -45,10 +45,16 @@ async function hydrate(rows: CampaignRow[]) {
   const campaignIds = rows.map((c) => c.id);
   const brandIds = [...new Set(rows.map((c) => c.brandId))];
 
-  const [brands, subs] = await Promise.all([
+  const [brands, subs, joins] = await Promise.all([
     db.select().from(brandProfiles).where(inArray(brandProfiles.id, brandIds)),
     db.select().from(videoSubmissions).where(inArray(videoSubmissions.campaignId, campaignIds)),
+    db
+      .select({ id: campaignJoins.campaignId, n: count() })
+      .from(campaignJoins)
+      .where(and(inArray(campaignJoins.campaignId, campaignIds), eq(campaignJoins.status, "Approved")))
+      .groupBy(campaignJoins.campaignId),
   ]);
+  const joinsBy = new Map(joins.map((j) => [j.id, j.n]));
   const subIds = subs.map((s) => s.id);
   const creatorIds = [...new Set(subs.map((s) => s.creatorId))];
   const [snaps, creators] = await Promise.all([
@@ -95,7 +101,8 @@ async function hydrate(rows: CampaignRow[]) {
       ...campaign,
       brand,
       submissions,
-      participants: c.participantsOffset + new Set(submissions.map((s) => s.creatorId)).size,
+      // Approved creators, plus those an admin recorded from before the platform.
+      participants: c.participantsOffset + (joinsBy.get(c.id) ?? 0),
       reported: submissions.reduce((t, s) => t + s.reported, 0),
       eligible: submissions.reduce((t, s) => t + s.eligible, 0),
       estimatedSpend,
@@ -182,12 +189,38 @@ export async function getMarketplace() {
 
 // ---------- Creator ----------
 
-export async function getJoinedCampaignIds(creatorId: string) {
+export type JoinStatus = (typeof schema.joinStatuses)[number];
+
+/** Every join request of a creator, by campaign id. */
+export async function getJoinStatuses(creatorId: string) {
   const rows = await db
-    .select({ id: campaignJoins.campaignId })
+    .select({ id: campaignJoins.campaignId, status: campaignJoins.status })
     .from(campaignJoins)
     .where(eq(campaignJoins.creatorId, creatorId));
-  return new Set(rows.map((r) => r.id));
+  return new Map<string, JoinStatus>(rows.map((r) => [r.id, r.status]));
+}
+
+/** Campaigns the brand has let this creator into: the ones they can submit videos to. */
+export async function getJoinedCampaignIds(creatorId: string) {
+  const all = await getJoinStatuses(creatorId);
+  return new Set([...all].filter(([, s]) => s === "Approved").map(([id]) => id));
+}
+
+/** Join requests for one campaign, newest first, for its brand to review. */
+export async function getCampaignJoins(campaignId: string) {
+  return db
+    .select({
+      creatorId: campaignJoins.creatorId,
+      status: campaignJoins.status,
+      joinedAt: campaignJoins.joinedAt,
+      name: user.name,
+      channel: schema.creatorProfiles.displayName,
+    })
+    .from(campaignJoins)
+    .innerJoin(user, eq(user.id, campaignJoins.creatorId))
+    .leftJoin(schema.creatorProfiles, eq(schema.creatorProfiles.userId, campaignJoins.creatorId))
+    .where(eq(campaignJoins.campaignId, campaignId))
+    .orderBy(desc(campaignJoins.joinedAt));
 }
 
 export async function getCreatorSubmissions(creatorId: string) {
