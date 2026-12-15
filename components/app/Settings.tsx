@@ -165,8 +165,8 @@ export function ProfileForm({
 // ---------- Appearance (really saved, on this device) ----------
 
 const themes: { value: ThemePref; label: string; note: string }[] = [
-  { value: "dark", label: "Dark", note: "Default" },
-  { value: "light", label: "Light", note: "Bright surfaces" },
+  { value: "light", label: "Light", note: "Default" },
+  { value: "dark", label: "Dark", note: "Dim surfaces" },
   { value: "system", label: "System", note: "Follows your device" },
 ];
 
@@ -198,3 +198,78 @@ export function AppearanceSettings() {
   );
 }
 
+
+// ---------- Brand logo ----------
+
+/** Upload or remove the brand logo. PNG, JPG or WebP up to 1 MB; the server re-checks the bytes. */
+export function BrandLogoForm({
+  logoUrl,
+  initials,
+  upload,
+  remove,
+}: {
+  logoUrl: string | null;
+  initials: string;
+  upload: (state: ActionState, form: FormData) => Promise<ActionState>;
+  remove: () => Promise<ActionState>;
+}) {
+  const id = useId();
+  const [state, run, pending] = useActionState(upload, null);
+  const [removed, setRemoved] = useState<ActionState>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [clientError, setClientError] = useState<string | null>(null);
+  const err = clientError ?? state?.fieldErrors?.logo ?? state?.error;
+  const shown = preview ?? logoUrl;
+
+  function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    setClientError(null);
+    setPreview(null);
+    if (!f) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(f.type)) setClientError("Choose a PNG, JPG or WebP image.");
+    else if (f.size > 1024 * 1024) setClientError("The logo must be 1 MB or smaller.");
+    else setPreview(URL.createObjectURL(f));
+  }
+
+  return (
+    <form action={run} className={styles.logoForm}>
+      <span className={styles.logoPreview} aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element -- local preview or same-origin logo */}
+        {shown ? <img src={shown} alt="" /> : initials}
+      </span>
+      <div className={styles.logoControls}>
+        <label htmlFor={`${id}-logo`}>Logo file</label>
+        <input
+          id={`${id}-logo`}
+          name="logo"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          onChange={onPick}
+          aria-invalid={Boolean(err)}
+          aria-describedby={`${id}-logo-msg`}
+        />
+        <p id={`${id}-logo-msg`} className={err ? styles.error : styles.hint}>
+          {err ?? "PNG, JPG or WebP, up to 1 MB. A square image works best."}
+        </p>
+        <div className={styles.actions}>
+          <button type="submit" className="btn btn-primary" disabled={pending || !preview}>
+            {pending ? "Uploading…" : "Upload logo"}
+          </button>
+          {logoUrl && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={pending}
+              onClick={() => startTransition(async () => setRemoved(await remove()))}
+            >
+              Remove
+            </button>
+          )}
+        </div>
+        <div role="status" aria-live="polite">
+          {(state?.ok || removed?.ok) && <p className={`${styles.notice} ${styles.saved}`}>{state?.ok ?? removed?.ok}</p>}
+        </div>
+      </div>
+    </form>
+  );
+}

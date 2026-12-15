@@ -120,7 +120,19 @@ export const brandProfiles = pgTable("brand_profiles", {
   phone: text(),
   country: text(),
   verification: text({ enum: ["Pending", "Verified", "Rejected"] }).notNull().default("Pending"),
+  // Set when a logo is uploaded; versions the public logo URL. Null means no logo.
+  logoUpdatedAt: timestamp({ withTimezone: true }),
   createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+// Logo bytes live apart from brand_profiles so campaign lists don't load images.
+export const brandLogos = pgTable("brand_logos", {
+  brandId: uuid()
+    .primaryKey()
+    .references(() => brandProfiles.id, { onDelete: "cascade" }),
+  image: bytea().notNull(),
+  imageType: text().notNull(), // sniffed from the bytes: image/png, image/jpeg or image/webp
   updatedAt: updatedAt(),
 });
 

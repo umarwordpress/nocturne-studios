@@ -327,6 +327,38 @@ export async function updateBrandProfileAction(_: ActionState, form: FormData): 
   return { ok: toReview ? "Saved. Your brand is back in review." : "Profile saved." };
 }
 
+const MAX_LOGO_BYTES = 1024 * 1024;
+
+export async function uploadBrandLogoAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const { brand } = await requireBrand();
+  const file = form.get("logo");
+  if (!(file instanceof File) || file.size === 0) return { fieldErrors: { logo: "Choose an image to upload." } };
+  if (file.size > MAX_LOGO_BYTES) return { fieldErrors: { logo: "The logo must be 1 MB or smaller." } };
+  const image = Buffer.from(await file.arrayBuffer());
+  const type = imageType(image); // trust the bytes, not the file name or browser-sent type
+  if (!type) return { fieldErrors: { logo: "Upload a PNG, JPG or WebP image." } };
+
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(schema.brandLogos)
+      .values({ brandId: brand.id, image, imageType: type })
+      .onConflictDoUpdate({ target: schema.brandLogos.brandId, set: { image, imageType: type, updatedAt: new Date() } });
+    await tx.update(schema.brandProfiles).set({ logoUpdatedAt: new Date() }).where(eq(schema.brandProfiles.id, brand.id));
+  });
+  revalidatePath("/", "layout");
+  return { ok: "Logo saved. Creators see it on your campaigns." };
+}
+
+export async function removeBrandLogoAction(): Promise<ActionState> {
+  const { brand } = await requireBrand();
+  await db.transaction(async (tx) => {
+    await tx.delete(schema.brandLogos).where(eq(schema.brandLogos.brandId, brand.id));
+    await tx.update(schema.brandProfiles).set({ logoUpdatedAt: null }).where(eq(schema.brandProfiles.id, brand.id));
+  });
+  revalidatePath("/", "layout");
+  return { ok: "Logo removed." };
+}
+
 // ---------- Admin ----------
 
 export async function reviewCampaignAction(_: ActionState, form: FormData): Promise<ActionState> {

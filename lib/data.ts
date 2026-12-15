@@ -76,7 +76,13 @@ async function hydrate(rows: CampaignRow[]) {
   return rows.map((c) => {
     const campaign = toCampaign(c);
     const b = brandBy.get(c.brandId)!;
-    const brand = { id: b.id, name: b.brandName, initials: initials(b.brandName), verified: b.verification === "Verified" };
+    const brand = {
+      id: b.id,
+      name: b.brandName,
+      initials: initials(b.brandName),
+      verified: b.verification === "Verified",
+      logoUrl: brandLogoUrl(b),
+    };
     const submissions = subs
       .filter((s) => s.campaignId === c.id)
       .map((s) => toSubmission(s, campaign, brand, creatorBy.get(s.creatorId), snapsBy.get(s.id) ?? []))
@@ -99,6 +105,9 @@ async function hydrate(rows: CampaignRow[]) {
     };
   });
 }
+
+export const brandLogoUrl = (b: { id: string; logoUpdatedAt: Date | null }) =>
+  b.logoUpdatedAt ? `/api/brand-logo/${b.id}?v=${b.logoUpdatedAt.getTime()}` : null;
 
 function toCampaign(c: CampaignRow) {
   return {

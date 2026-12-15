@@ -114,10 +114,11 @@ export function Money({ minor, currency }: { minor: number; currency: Currency }
   return <span className="num">{formatMoney(minor, currency)}</span>;
 }
 
-export function BrandMark({ initials, size = 36 }: { initials: string; size?: number }) {
+export function BrandMark({ initials, size = 36, logoUrl }: { initials: string; size?: number; logoUrl?: string | null }) {
   return (
     <span className={styles.brandMark} style={{ width: size, height: size }} aria-hidden="true">
-      {initials}
+      {/* eslint-disable-next-line @next/next/no-img-element -- small same-origin logo, already sized */}
+      {logoUrl ? <img src={logoUrl} alt="" width={size} height={size} className={styles.brandLogo} /> : initials}
     </span>
   );
 }

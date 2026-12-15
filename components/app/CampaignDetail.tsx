@@ -61,7 +61,7 @@ export default async function CampaignDetail({ id, inModal = false }: { id: stri
       )}
 
       <header className={styles.header}>
-        <BrandMark initials={c.brand.initials} size={88} />
+        <BrandMark initials={c.brand.initials} logoUrl={c.brand.logoUrl} size={88} />
         <div className={styles.headText}>
           <p className={styles.brand}>{c.brand.name}</p>
           <h1 id="campaign-title">{c.title}</h1>

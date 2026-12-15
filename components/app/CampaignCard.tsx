@@ -12,7 +12,7 @@ export default function CampaignCard({ campaign: c, joined }: { campaign: Enrich
   return (
     <Link href={`/creator/campaigns/${c.id}`} className={styles.card}>
       <div className={styles.top}>
-        <BrandMark initials={c.brand.initials} size={56} />
+        <BrandMark initials={c.brand.initials} logoUrl={c.brand.logoUrl} size={56} />
         <div className={styles.head}>
           <span className={styles.brand}>
             {c.brand.name}

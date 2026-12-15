@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { AppearanceSettings, ProfileForm } from "@/components/app/Settings";
+import { AppearanceSettings, BrandLogoForm, ProfileForm } from "@/components/app/Settings";
 import { Badge, PageHeader, Panel } from "@/components/app/ui";
 import s from "@/components/app/settings-layout.module.css";
-import { getBrandSettings } from "@/lib/data";
+import { brandLogoUrl, getBrandSettings } from "@/lib/data";
 import { requireBrand } from "@/lib/session";
-import { updateBrandProfileAction } from "../../actions";
+import { removeBrandLogoAction, updateBrandProfileAction, uploadBrandLogoAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Company settings" };
 
@@ -45,6 +45,15 @@ export default async function BrandSettings() {
             { key: "email", label: "Login email", type: "email", readOnly: true, help: "Email changes need re-verification and aren't available yet." },
             { key: "country", label: "Country", type: "select", options: countries, half: true },
           ]}
+        />
+      </Panel>
+
+      <Panel title="Brand logo" description="Shown on your campaign cards and campaign pages.">
+        <BrandLogoForm
+          logoUrl={brandLogoUrl(b)}
+          initials={b.brandName.slice(0, 2).toUpperCase()}
+          upload={uploadBrandLogoAction}
+          remove={removeBrandLogoAction}
         />
       </Panel>
 

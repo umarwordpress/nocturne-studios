@@ -43,6 +43,13 @@
       "when": 1797355254790,
       "tag": "0005_campaign_spent_offset",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797356965541,
+      "tag": "0006_brand_logos",
+      "breakpoints": true
     }
   ]
 }
