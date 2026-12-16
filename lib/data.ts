@@ -6,7 +6,7 @@ import { and, count, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "./db";
 import { earningMinor, eligibleViews, reportedViews, type Snapshot } from "./earnings";
 import type { Currency } from "./format";
-import { DEFAULT_LIMITS, liveStatus, type PlatformSettings } from "./campaign-schema";
+import { DEFAULT_LIMITS, liveStatus, rateFor, type PlatformSettings } from "./campaign-schema";
 
 const { campaigns, brandProfiles, videoSubmissions, videoMetricSnapshots, campaignJoins, withdrawalRequests, user } = schema;
 
@@ -39,8 +39,14 @@ const iso = (d: Date | null) => (d ? d.toISOString() : null);
 type CampaignRow = typeof campaigns.$inferSelect;
 type SubmissionRow = typeof videoSubmissions.$inferSelect;
 
-/** Loads everything needed to compute metrics for a set of campaigns, in four queries. */
-async function hydrate(rows: CampaignRow[]) {
+/** A creator looking at campaigns: rates shown are the ones they earn. */
+export type Viewer = { id: string; country: string | null };
+
+/**
+ * Loads everything needed to compute metrics for a set of campaigns, in four queries.
+ * With `viewer`, each campaign's rateMinor is that creator's rate: their country at join, else their profile country.
+ */
+async function hydrate(rows: CampaignRow[], viewer?: Viewer) {
   if (!rows.length) return [];
   const campaignIds = rows.map((c) => c.id);
   const brandIds = [...new Set(rows.map((c) => c.brandId))];
@@ -49,12 +55,13 @@ async function hydrate(rows: CampaignRow[]) {
     db.select().from(brandProfiles).where(inArray(brandProfiles.id, brandIds)),
     db.select().from(videoSubmissions).where(inArray(videoSubmissions.campaignId, campaignIds)),
     db
-      .select({ id: campaignJoins.campaignId, n: count() })
+      .select({ id: campaignJoins.campaignId, creatorId: campaignJoins.creatorId, country: campaignJoins.country, status: campaignJoins.status })
       .from(campaignJoins)
-      .where(and(inArray(campaignJoins.campaignId, campaignIds), eq(campaignJoins.status, "Approved")))
-      .groupBy(campaignJoins.campaignId),
+      .where(inArray(campaignJoins.campaignId, campaignIds)),
   ]);
-  const joinsBy = new Map(joins.map((j) => [j.id, j.n]));
+  const joinsBy = new Map<string, number>();
+  for (const j of joins) if (j.status === "Approved") joinsBy.set(j.id, (joinsBy.get(j.id) ?? 0) + 1);
+  const joinCountry = new Map(joins.map((j) => [`${j.id}:${j.creatorId}`, j.country]));
   const subIds = subs.map((s) => s.id);
   const creatorIds = [...new Set(subs.map((s) => s.creatorId))];
   const [snaps, creators] = await Promise.all([
@@ -63,7 +70,7 @@ async function hydrate(rows: CampaignRow[]) {
       : Promise.resolve([]),
     creatorIds.length
       ? db
-          .select({ id: user.id, name: user.name, channel: schema.creatorProfiles.displayName })
+          .select({ id: user.id, name: user.name, channel: schema.creatorProfiles.displayName, country: schema.creatorProfiles.country })
           .from(user)
           .leftJoin(schema.creatorProfiles, eq(schema.creatorProfiles.userId, user.id))
           .where(inArray(user.id, creatorIds))
@@ -91,7 +98,12 @@ async function hydrate(rows: CampaignRow[]) {
     };
     const submissions = subs
       .filter((s) => s.campaignId === c.id)
-      .map((s) => toSubmission(s, campaign, brand, creatorBy.get(s.creatorId), snapsBy.get(s.id) ?? []))
+      .map((s) => {
+        const creator = creatorBy.get(s.creatorId);
+        // The country saved at join sets the rate; the profile country covers videos without one.
+        const country = joinCountry.get(`${c.id}:${s.creatorId}`) ?? creator?.country;
+        return toSubmission(s, campaign, brand, creator, country, snapsBy.get(s.id) ?? []);
+      })
       .sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt));
     const counted = submissions.filter((s) => s.earningStatus !== "Rejected");
     const sum = (list: typeof submissions) => list.reduce((t, s) => t + s.earningMinor, 0);
@@ -99,6 +111,7 @@ async function hydrate(rows: CampaignRow[]) {
     const estimatedSpend = c.spentOffsetMinor + sum(counted);
     return {
       ...campaign,
+      ...(viewer && { rateMinor: rateFor(c, joinCountry.get(`${c.id}:${viewer.id}`) ?? viewer.country) }),
       brand,
       submissions,
       // Approved creators, plus those an admin recorded from before the platform.
@@ -135,8 +148,11 @@ function toSubmission(
   campaign: ReturnType<typeof toCampaign>,
   brand: { id: string; name: string; initials: string; verified: boolean },
   creator: { id: string; name: string; channel: string | null } | undefined,
+  country: string | null | undefined,
   snapshots: Snapshot[],
 ) {
+  // Each creator earns their own country's rate.
+  const rateMinor = rateFor(campaign, country);
   const eligible =
     s.status === "Rejected" ? 0 : eligibleViews(snapshots, campaign.endsAt, campaign.capViewsPerVideo ?? undefined);
   return {
@@ -160,8 +176,9 @@ function toSubmission(
     creator: { id: s.creatorId, name: creator?.name ?? "Unknown creator", channel: creator?.channel ?? "" },
     reported: snapshots.length ? reportedViews(snapshots) : 0,
     eligible,
-    earningMinor: s.approvedMinor ?? earningMinor(eligible, campaign.rateMinor),
-    calculatedMinor: earningMinor(eligible, campaign.rateMinor),
+    rateMinor,
+    earningMinor: s.approvedMinor ?? earningMinor(eligible, rateMinor),
+    calculatedMinor: earningMinor(eligible, rateMinor),
     currency: campaign.currency,
   };
 }
@@ -171,20 +188,21 @@ export type EnrichedSubmission = EnrichedCampaign["submissions"][number];
 
 // ---------- Campaigns ----------
 
-export async function getCampaign(id: string) {
+/** Pass `viewer` when a creator is looking, so the rate shown is theirs. */
+export async function getCampaign(id: string, viewer?: Viewer) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return undefined; // not a uuid: avoid a Postgres cast error
   const rows = await db.select().from(campaigns).where(eq(campaigns.id, id));
-  return (await hydrate(rows))[0];
+  return (await hydrate(rows, viewer))[0];
 }
 
-/** What creators can browse: live and upcoming campaigns only. */
-export async function getMarketplace() {
+/** What creators can browse: live and upcoming campaigns only, at the rate for the creator's country. */
+export async function getMarketplace(viewer: Viewer) {
   const rows = await db
     .select()
     .from(campaigns)
     .where(or(eq(campaigns.status, "Active"), eq(campaigns.status, "Scheduled")));
   // Re-check with live status so a campaign past its end date drops out immediately.
-  return (await hydrate(rows)).filter((c) => c.status === "Active" || c.status === "Scheduled");
+  return (await hydrate(rows, viewer)).filter((c) => c.status === "Active" || c.status === "Scheduled");
 }
 
 // ---------- Creator ----------

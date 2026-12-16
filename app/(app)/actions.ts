@@ -13,7 +13,7 @@ import { imageType, isManual, MAX_PROOF_BYTES, parseVideoUrl, parseViews } from 
 import { getCampaign, getPlatformSettings, getWallets } from "@/lib/data";
 import { validatePayout } from "@/lib/payout";
 import { syncVideos } from "@/lib/video-sync";
-import { liveStatus, toCampaignRow, validateCampaign, validateSettings, type CampaignValues } from "@/lib/campaign-schema";
+import { countries, DEFAULT_COUNTRY, liveStatus, rateCountries, toCampaignRow, validateCampaign, validateSettings, type CampaignValues } from "@/lib/campaign-schema";
 import { requireBrand, requireCreator, requireUser } from "@/lib/session";
 import { formatMoney } from "@/lib/format";
 import { notify } from "@/lib/email";
@@ -47,13 +47,13 @@ function validUrl(v: string) {
 // ---------- Creator ----------
 
 export async function joinCampaignAction(campaignId: string): Promise<ActionState> {
-  const { user } = await requireCreator();
+  const { user, profile } = await requireCreator();
   if (!isUuid(campaignId)) return { error: "Campaign not found." };
   const c = await db.query.campaigns.findFirst({ where: eq(schema.campaigns.id, campaignId) });
   if (!c || liveStatus(c) !== "Active") return { error: "This campaign isn't open for new creators." };
   const [row] = await db
     .insert(schema.campaignJoins)
-    .values({ campaignId, creatorId: user.id })
+    .values({ campaignId, creatorId: user.id, country: profile.country ?? DEFAULT_COUNTRY })
     .onConflictDoNothing()
     .returning({ status: schema.campaignJoins.status });
   if (!row) return { error: "You've already asked to join this campaign." };
@@ -228,7 +228,7 @@ export async function updateCreatorProfileAction(_: ActionState, form: FormData)
   if (displayName.length < 2 || displayName.length > 60) fe.displayName = "Enter a display name.";
   if (phone && !PHONE.test(phone)) fe.phone = "Use digits, spaces and an optional +.";
   if (currency !== "USD" && currency !== "PKR") fe.currency = "Choose USD or PKR.";
-  if (country.length > 60) fe.country = "Choose a country.";
+  if (!countries.includes(country)) fe.country = "Choose a country.";
   if (bio.length > 160) fe.bio = "Keep it under 160 characters.";
   if (Object.keys(fe).length) return { fieldErrors: fe };
 
@@ -251,6 +251,7 @@ function campaignValues(form: FormData): CampaignValues {
     summary: str(form, "summary"),
     currency: str(form, "currency") as CampaignValues["currency"],
     rate: str(form, "rate"),
+    countryRates: Object.fromEntries(rateCountries.map((k) => [k, str(form, `rate:${k}`)])),
     budget: str(form, "budget"),
     cap: str(form, "cap"),
     startsAt: str(form, "startsAt"),

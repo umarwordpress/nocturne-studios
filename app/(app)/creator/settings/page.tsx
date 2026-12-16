@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { countries, DEFAULT_COUNTRY } from "@/lib/campaign-schema";
 import { AppearanceSettings, ProfileForm } from "@/components/app/Settings";
 import { PageHeader, Panel } from "@/components/app/ui";
 import s from "@/components/app/settings-layout.module.css";
@@ -8,7 +9,6 @@ import { updateCreatorProfileAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Profile & settings" };
 
-const countries = ["Pakistan", "United Arab Emirates", "Saudi Arabia", "United Kingdom", "United States", "Other"];
 
 export default async function CreatorSettings() {
   const { user } = await requireCreator();
@@ -26,7 +26,7 @@ export default async function CreatorSettings() {
             displayName: p.displayName,
             email: u.email,
             phone: p.phone ?? "",
-            country: p.country ?? "Pakistan",
+            country: p.country ?? DEFAULT_COUNTRY,
             currency: p.currency,
             bio: p.bio ?? "",
           }}
@@ -35,7 +35,7 @@ export default async function CreatorSettings() {
             { key: "displayName", label: "Display name", required: true, maxLength: 60, half: true, help: "Usually your channel name." },
             { key: "email", label: "Email", type: "email", readOnly: true, help: "Email changes need re-verification and aren't available yet." },
             { key: "phone", label: "Phone", type: "tel", autoComplete: "tel", half: true },
-            { key: "country", label: "Country", type: "select", options: countries, half: true },
+            { key: "country", label: "Country", type: "select", options: countries, half: true, help: "Some campaigns pay a different rate per country." },
             { key: "currency", label: "Preferred display currency", type: "select", options: ["PKR", "USD"], half: true, help: "Campaign earnings always stay in the campaign's own currency." },
             { key: "bio", label: "Short bio", type: "textarea", maxLength: 160 },
           ]}

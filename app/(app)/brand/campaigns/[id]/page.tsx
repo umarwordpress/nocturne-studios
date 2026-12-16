@@ -5,7 +5,7 @@ import { JoinReviewButtons, SubmitDraftButton } from "@/components/app/Forms";
 import { Badge, Callout, EmptyState, Meter, Money, PageHeader, Panel, Stat, StatGrid, Table, ui } from "@/components/app/ui";
 import { getCampaign, getCampaignJoins } from "@/lib/data";
 import { requireBrand } from "@/lib/session";
-import { formatDateTime, formatMoney, formatNumber, formatRate } from "@/lib/format";
+import { formatDateTime, formatMoney, formatNumber, formatRate, formatCountryRates } from "@/lib/format";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -59,7 +59,10 @@ export default async function BrandCampaignReport({ params }: Props) {
         <Stat label={`Estimated spend · ${cur}`} value={formatMoney(c.estimatedSpend, cur)} note={`Approved ${formatMoney(c.approvedSpend, cur)}`} />
       </StatGrid>
 
-      <Panel title="Budget" description={formatRate(c.rateMinor, cur)}>
+      <Panel
+        title="Budget"
+        description={`${formatRate(c.rateMinor, cur)}${Object.keys(c.countryRates).length ? ` · By country: ${formatCountryRates(c.countryRates, cur)}` : ""}`}
+      >
         <Meter value={c.estimatedSpend} max={c.budgetMinor} label="Budget used" />
         <p className={ui.cellMeta} style={{ marginTop: 8 }}>
           {formatMoney(c.remainingBudget, cur)} remaining of {formatMoney(c.budgetMinor, cur)}. The campaign stops

@@ -9,11 +9,22 @@ import { platforms, type Platform } from "./platforms.ts";
 export type DurationLimits = { minDays: number; maxDays: number };
 export const DEFAULT_LIMITS: DurationLimits = { minDays: 1, maxDays: 30 };
 
+/** Countries a profile can pick. Every one but "Other" can get its own campaign rate. */
+export const countries = ["Pakistan", "United Arab Emirates", "Saudi Arabia", "United Kingdom", "United States", "Other"];
+export const rateCountries = countries.filter((c) => c !== "Other");
+/** Profiles saved before country was required show this country, so they get its rate. */
+export const DEFAULT_COUNTRY = "Pakistan";
+
+/** The rate a creator from `country` earns: the campaign's rate for that country, else its default rate. */
+export const rateFor = (c: { rateMinor: number; countryRates: Record<string, number> }, country: string | null | undefined) =>
+  c.countryRates[country ?? DEFAULT_COUNTRY] ?? c.rateMinor;
+
 export type CampaignValues = {
   title: string;
   summary: string;
   currency: Currency;
   rate: string;
+  countryRates: Record<string, string>; // empty means the default rate
   budget: string;
   cap: string;
   startsAt: string; // datetime-local text, read as Pakistan time
@@ -25,11 +36,15 @@ export type CampaignValues = {
 };
 export type CampaignErrors = Partial<Record<keyof CampaignValues, string>>;
 
+const countryRateEntries = (v: CampaignValues) =>
+  rateCountries.filter((k) => v.countryRates[k]?.trim()).map((k) => [k, parseMoneyToMinor(v.countryRates[k]!)] as const);
+
 export const emptyCampaign: CampaignValues = {
   title: "",
   summary: "",
   currency: "USD",
   rate: "",
+  countryRates: {},
   budget: "",
   cap: "",
   startsAt: "",
@@ -60,6 +75,8 @@ export function validateCampaign(v: CampaignValues, now: number, limits: Duratio
   if (v.currency !== "USD" && v.currency !== "PKR") e.currency = "Choose USD or PKR.";
   const rate = parseMoneyToMinor(v.rate);
   if (!rate) e.rate = "Enter a reward rate greater than zero.";
+  const bad = countryRateEntries(v).find(([, r]) => !r);
+  if (bad) e.countryRates = `Enter a rate greater than zero for ${bad[0]}, or leave it empty.`;
   const budget = parseMoneyToMinor(v.budget);
   if (!budget) e.budget = "Enter a total budget.";
   else if (rate && budget < rate) e.budget = "The budget must cover at least 1,000 eligible views.";
@@ -89,6 +106,7 @@ export function toCampaignRow(v: CampaignValues) {
     summary: v.summary.trim(),
     currency: v.currency,
     rateMinor: parseMoneyToMinor(v.rate)!,
+    countryRates: Object.fromEntries(countryRateEntries(v)) as Record<string, number>,
     budgetMinor: parseMoneyToMinor(v.budget)!,
     capViewsPerVideo: v.cap.trim() ? Number(v.cap.trim()) : null,
     startsAt: new Date(pkt(v.startsAt)),

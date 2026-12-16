@@ -161,6 +161,8 @@ export const campaigns = pgTable(
     platforms: text().array().notNull().default(sql`'{YouTube}'`),
     currency: text({ enum: ["USD", "PKR"] }).notNull(),
     rateMinor: integer().notNull(), // per 1,000 eligible views
+    // Overrides rateMinor for creators from these countries: { "United States": 500 }.
+    countryRates: jsonb().$type<Record<string, number>>().notNull().default({}),
     budgetMinor: bigint({ mode: "number" }).notNull(),
     // Budget already used before or outside this platform; set by an admin, counted as approved spend.
     spentOffsetMinor: bigint({ mode: "number" }).notNull().default(0),
@@ -206,6 +208,8 @@ export const campaignJoins = pgTable(
     joinedAt: createdAt(),
     status: text({ enum: joinStatuses }).notNull().default("Pending"),
     decidedAt: timestamp({ withTimezone: true }),
+    // The creator's country when they joined; fixes their rate so changing country later can't change it.
+    country: text(),
   },
   (t) => [primaryKey({ columns: [t.campaignId, t.creatorId] })],
 );

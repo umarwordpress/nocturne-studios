@@ -12,8 +12,8 @@ import styles from "./CampaignDetail.module.css";
 
 /** Full campaign brief for creators. Rendered as a page and, from the campaigns list, inside a modal. */
 export default async function CampaignDetail({ id, inModal = false }: { id: string; inModal?: boolean }) {
-  const { user } = await requireCreator();
-  const c = await getCampaign(id);
+  const { user, profile } = await requireCreator();
+  const c = await getCampaign(id, { id: user.id, country: profile.country });
   // Creators only see campaigns that are open to them.
   const join = c ? (await getJoinStatuses(user.id)).get(c.id) : undefined;
   const joined = join === "Approved";

@@ -24,8 +24,8 @@ type SortKey = keyof typeof sorts;
 export default async function DiscoverCampaigns({ searchParams }: { searchParams: Promise<{ sort?: string }> }) {
   const { sort } = await searchParams;
   const key: SortKey = sort && sort in sorts ? (sort as SortKey) : "ending";
-  const { user } = await requireCreator();
-  const [joined, market] = await Promise.all([getJoinStatuses(user.id), getMarketplace()]);
+  const { user, profile } = await requireCreator();
+  const [joined, market] = await Promise.all([getJoinStatuses(user.id), getMarketplace({ id: user.id, country: profile.country })]);
   const list = market.sort(sorts[key].fn);
 
   return (

@@ -34,3 +34,9 @@ export const formatDate = (iso: string) => dateOnly.format(new Date(iso));
 /** "USD 2.00 per 1,000 eligible views" */
 export const formatRate = (minorPerThousand: number, currency: Currency) =>
   `${formatMoney(minorPerThousand, currency)} per 1,000 eligible views`;
+
+/** "United States 5.00 · United Kingdom 4.00", or "" when the campaign has one rate for everyone. */
+export const formatCountryRates = (rates: Record<string, number>, currency: Currency) =>
+  Object.entries(rates)
+    .map(([country, minor]) => `${country} ${formatMoney(minor, currency)}`)
+    .join(" · ");

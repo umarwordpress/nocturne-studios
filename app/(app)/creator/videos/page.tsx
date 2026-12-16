@@ -13,11 +13,11 @@ const isLive = (status: string) => status === "Tracking" || status === "Under re
 
 export default async function MyVideos({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const tab = (await searchParams).tab === "past" ? "past" : "live";
-  const { user } = await requireCreator();
+  const { user, profile } = await requireCreator();
   const [all, joined, market, reports] = await Promise.all([
     getCreatorSubmissions(user.id),
     getJoinedCampaignIds(user.id),
-    getMarketplace(),
+    getMarketplace({ id: user.id, country: profile.country }),
     getLatestViewReports(user.id),
   ]);
   const live = all.filter((s) => isLive(s.status));

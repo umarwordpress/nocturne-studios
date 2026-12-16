@@ -3,7 +3,7 @@ import { ReviewActions } from "@/components/app/Forms";
 import { Badge, Callout, EmptyState, PageHeader, Panel, ui } from "@/components/app/ui";
 import { getAdminOverview } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { formatDateTime, formatMoney, formatNumber, formatRate } from "@/lib/format";
+import { formatCountryRates, formatDateTime, formatMoney, formatNumber, formatRate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Campaign approvals" };
 
@@ -43,6 +43,12 @@ export default async function Approvals() {
               </dd>
               <dt>Reward</dt>
               <dd className="num">{formatRate(c.rateMinor, c.currency)}</dd>
+              {Object.keys(c.countryRates).length > 0 && (
+                <>
+                  <dt>Rate by country</dt>
+                  <dd className="num">{formatCountryRates(c.countryRates, c.currency)}</dd>
+                </>
+              )}
               <dt>Budget</dt>
               <dd className="num">{formatMoney(c.budgetMinor, c.currency)}</dd>
               <dt>Cap per video</dt>

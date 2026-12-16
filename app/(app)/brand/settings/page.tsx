@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { countries, DEFAULT_COUNTRY } from "@/lib/campaign-schema";
 import { AppearanceSettings, BrandLogoForm, ProfileForm } from "@/components/app/Settings";
 import { Badge, PageHeader, Panel } from "@/components/app/ui";
 import s from "@/components/app/settings-layout.module.css";
@@ -8,7 +9,6 @@ import { removeBrandLogoAction, updateBrandProfileAction, uploadBrandLogoAction 
 
 export const metadata: Metadata = { title: "Company settings" };
 
-const countries = ["Pakistan", "United Arab Emirates", "Saudi Arabia", "United Kingdom", "United States", "Other"];
 
 export default async function BrandSettings() {
   const { user, brand } = await requireBrand();
@@ -33,7 +33,7 @@ export default async function BrandSettings() {
             contactName: b.contactName ?? u.name,
             phone: b.phone ?? "",
             email: u.email,
-            country: b.country ?? "Pakistan",
+            country: b.country ?? DEFAULT_COUNTRY,
           }}
           fields={[
             { key: "brandName", label: "Public brand name", required: true, maxLength: 60, half: true },

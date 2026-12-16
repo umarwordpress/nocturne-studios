@@ -119,7 +119,7 @@ export default async function Earnings({ searchParams }: { searchParams: Promise
                     <span className={ui.cellTitle}>{e.title}</span>
                     <span className={ui.cellMeta}>{e.campaign.title}</span>
                   </td>
-                  <td className={ui.cellMeta}>{formatRate(e.campaign.rateMinor, e.currency)}</td>
+                  <td className={ui.cellMeta}>{formatRate(e.rateMinor, e.currency)}</td>
                   <td className="r num">{formatNumber(e.eligible)}</td>
                   <td className="r">
                     <Money minor={e.earningMinor} currency={e.currency} />

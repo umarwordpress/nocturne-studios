@@ -4,6 +4,7 @@ import { useActionState, useId, useState } from "react";
 import { createCampaignAction } from "@/app/(app)/actions";
 import {
   emptyCampaign,
+  rateCountries,
   pkt,
   validateCampaign,
   type CampaignErrors,
@@ -65,7 +66,7 @@ export default function CampaignForm({ limits }: { limits: DurationLimits }) {
       )}
     </div>
   );
-  const props = (k: Key) => ({
+  const props = (k: Exclude<Key, "countryRates">) => ({
     id: `${id}-${k}`,
     name: k,
     value: v[k],
@@ -93,6 +94,34 @@ export default function CampaignForm({ limits }: { limits: DurationLimits }) {
         {field("budget", `Total budget (${v.currency})`, <input inputMode="decimal" {...props("budget")} className={`${styles.input} num`} />, "Shared across platforms")}
         {field("cap", "Cap per video (views)", <input inputMode="numeric" {...props("cap")} className={`${styles.input} num`} />, "Optional")}
       </div>
+      <fieldset className={styles.field} aria-describedby={`${id}-countryRates-msg`}>
+        <legend style={{ fontSize: "var(--fs-sm)", fontWeight: 600, marginBottom: 8 }}>Rate by creator country (optional)</legend>
+        <div className={`${styles.row} ${styles.rowTop}`}>
+          {rateCountries.map((k, i) => (
+            <div key={k} className={styles.field}>
+              {/* The first input takes the field id so an error can focus it. */}
+              <label htmlFor={i === 0 ? `${id}-countryRates` : `${id}-rate-${i}`}>{k}</label>
+              <input
+                id={i === 0 ? `${id}-countryRates` : `${id}-rate-${i}`}
+                name={`rate:${k}`}
+                inputMode="decimal"
+                placeholder={v.rate || "Default"}
+                value={v.countryRates[k] ?? ""}
+                onChange={(e) => {
+                  const next = { ...v, countryRates: { ...v.countryRates, [k]: e.target.value } };
+                  setV(next);
+                  if (checked) setClientErrors(validateCampaign(next, Date.now(), limits));
+                }}
+                className={`${styles.input} num`}
+                aria-invalid={Boolean(errors.countryRates)}
+              />
+            </div>
+          ))}
+        </div>
+        <p id={`${id}-countryRates-msg`} className={errors.countryRates ? styles.error : styles.hint}>
+          {errors.countryRates ?? `Per 1K views in ${v.currency}. Leave empty to pay the rate above; creators see only their own country's rate.`}
+        </p>
+      </fieldset>
       {coverage !== null && (
         <p className={styles.hint}>
           {formatMoney(budget!, v.currency)} covers up to <strong className="num">{formatNumber(coverage)}</strong> eligible

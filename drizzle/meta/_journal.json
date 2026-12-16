@@ -64,6 +64,20 @@
       "when": 1797360673131,
       "tag": "0008_campaign_join_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797448297325,
+      "tag": "0009_campaign_country_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797448795015,
+      "tag": "0010_campaign_join_country",
+      "breakpoints": true
     }
   ]
 }

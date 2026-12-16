@@ -11,12 +11,12 @@ import styles from "./home.module.css";
 export const metadata: Metadata = { title: "Home" };
 
 export default async function CreatorHome() {
-  const { user } = await requireCreator();
+  const { user, profile } = await requireCreator();
   const [subs, wallets, joins, market] = await Promise.all([
     getCreatorSubmissions(user.id),
     getWallets(user.id),
     getJoinStatuses(user.id),
-    getMarketplace(),
+    getMarketplace({ id: user.id, country: profile.country }),
   ]);
   const joined = new Set([...joins].filter(([, s]) => s === "Approved").map(([id]) => id));
   const active = market.filter((c) => joined.has(c.id) && c.status === "Active");
