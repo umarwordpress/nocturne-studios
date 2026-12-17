@@ -110,7 +110,7 @@ export default async function AdminOverview() {
 
       <Panel
         title="Budget utilisation"
-        description="Scheduled and active campaigns, estimated spend against budget. 'Already used' is budget spent before or outside the platform; it counts as approved spend. Leave participants empty to estimate them from the amount."
+        description="Scheduled and active campaigns, estimated spend against budget. 'Already used' is budget spent before or outside the platform; it counts as approved spend. Leave participants or views empty to estimate them from the amount; recorded views count as reported and eligible."
         flush
       >
         {live.length === 0 ? (
@@ -122,7 +122,7 @@ export default async function AdminOverview() {
               <th>Campaign</th>
               <th style={{ minWidth: 200 }}>Used</th>
               <th className="r">Estimated spend</th>
-              <th>Already used · Participants</th>
+              <th>Already used · Participants · Views</th>
               <th>Ends</th>
             </tr>
           </thead>
@@ -147,6 +147,7 @@ export default async function AdminOverview() {
                     current={(c.spentOffsetMinor / 100).toFixed(2)}
                     currency={c.currency}
                     participants={c.participantsOffset}
+                    views={c.viewsOffset}
                   />
                 </td>
                 <td className={ui.cellMeta}>{formatDateTime(c.endsAt)}</td>

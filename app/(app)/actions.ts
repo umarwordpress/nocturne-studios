@@ -15,7 +15,7 @@ import { validatePayout } from "@/lib/payout";
 import { syncVideos } from "@/lib/video-sync";
 import { countries, DEFAULT_COUNTRY, liveStatus, rateCountries, toCampaignRow, validateCampaign, validateSettings, type CampaignValues } from "@/lib/campaign-schema";
 import { requireBrand, requireCreator, requireUser } from "@/lib/session";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { notify } from "@/lib/email";
 
 export type ActionState = {
@@ -715,9 +715,11 @@ export async function setCampaignSpentAction(_: ActionState, form: FormData): Pr
   const campaignId = str(form, "campaignId");
   const amount = parseMoneyToMinor(str(form, "spent"));
   const peopleRaw = str(form, "participants");
+  const viewsRaw = str(form, "views");
   if (!isUuid(campaignId)) return { error: "Campaign not found." };
   if (amount === null) return { fieldErrors: { spent: "Enter an amount like 30 or 30.50." } };
   if (peopleRaw && !/^\d{1,6}$/.test(peopleRaw)) return { fieldErrors: { participants: "Enter a whole number, or leave it empty." } };
+  if (viewsRaw && !/^\d{1,12}$/.test(viewsRaw)) return { fieldErrors: { views: "Enter a whole number, or leave it empty." } };
 
   const result = await db.transaction(async (tx) => {
     const [c] = await tx.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId)).for("update");
@@ -736,22 +738,23 @@ export async function setCampaignSpentAction(_: ActionState, form: FormData): Pr
     if (amount > room) {
       return { fieldErrors: { spent: `Can't be more than ${formatMoney(room, c.currency)} (budget minus approved earnings).` } };
     }
-    // Left empty: estimate from the amount, assuming one video earns ~5,000 views at this rate.
-    const people = peopleRaw ? Number(peopleRaw) : Math.round(amount / (c.rateMinor * AVG_VIEWS_PER_CREATOR / 1000));
+    // Left empty: views are what the amount buys at the base rate; people assume ~5,000 views per creator.
+    const views = viewsRaw ? Number(viewsRaw) : Math.round((amount * 1000) / c.rateMinor);
+    const people = peopleRaw ? Number(peopleRaw) : Math.round(views / AVG_VIEWS_PER_CREATOR);
     await tx
       .update(schema.campaigns)
-      .set({ spentOffsetMinor: amount, participantsOffset: people })
+      .set({ spentOffsetMinor: amount, participantsOffset: people, viewsOffset: views })
       .where(eq(schema.campaigns.id, c.id));
     await tx.insert(schema.auditLogs).values({
       actorId: admin.id,
       action: "campaign.spent_offset",
       entityType: "campaign",
       entityId: c.id,
-      before: { spentOffsetMinor: c.spentOffsetMinor, participantsOffset: c.participantsOffset },
-      after: { spentOffsetMinor: amount, participantsOffset: people, currency: c.currency },
+      before: { spentOffsetMinor: c.spentOffsetMinor, participantsOffset: c.participantsOffset, viewsOffset: c.viewsOffset },
+      after: { spentOffsetMinor: amount, participantsOffset: people, viewsOffset: views, currency: c.currency },
     });
     return {
-      ok: `Saved: ${formatMoney(amount, c.currency)} already used of ${formatMoney(c.budgetMinor, c.currency)}, ${people} ${people === 1 ? "participant" : "participants"}${peopleRaw ? "" : " (estimated)"}.`,
+      ok: `Saved: ${formatMoney(amount, c.currency)} already used of ${formatMoney(c.budgetMinor, c.currency)}, ${people} ${people === 1 ? "participant" : "participants"}${peopleRaw ? "" : " (estimated)"}, ${formatNumber(views)} views${viewsRaw ? "" : " (estimated)"}.`,
     };
   });
   if (result.ok) revalidatePath("/", "layout");

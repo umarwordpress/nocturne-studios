@@ -1,0 +1,2 @@
+ALTER TABLE "campaigns" ADD COLUMN "views_offset" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "campaigns" ADD CONSTRAINT "campaigns_views_offset_nonneg" CHECK ("campaigns"."views_offset" >= 0);

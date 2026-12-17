@@ -78,6 +78,13 @@
       "when": 1797448795015,
       "tag": "0010_campaign_join_country",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797510247152,
+      "tag": "0011_campaign_views_offset",
+      "breakpoints": true
     }
   ]
 }

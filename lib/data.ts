@@ -116,8 +116,9 @@ async function hydrate(rows: CampaignRow[], viewer?: Viewer) {
       submissions,
       // Approved creators, plus those an admin recorded from before the platform.
       participants: c.participantsOffset + (joinsBy.get(c.id) ?? 0),
-      reported: submissions.reduce((t, s) => t + s.reported, 0),
-      eligible: submissions.reduce((t, s) => t + s.eligible, 0),
+      // Views an admin recorded from before the platform count as both reported and eligible.
+      reported: c.viewsOffset + submissions.reduce((t, s) => t + s.reported, 0),
+      eligible: c.viewsOffset + submissions.reduce((t, s) => t + s.eligible, 0),
       estimatedSpend,
       approvedSpend:
         c.spentOffsetMinor + sum(counted.filter((s) => s.earningStatus === "Approved" || s.earningStatus === "Adjusted")),
