@@ -1,0 +1,1 @@
+ALTER TABLE "campaigns" ADD COLUMN "country_rates" jsonb DEFAULT '{}'::jsonb NOT NULL;

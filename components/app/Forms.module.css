@@ -1,0 +1,136 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 160px;
+}
+
+.grow {
+  flex: 1;
+  min-width: 240px;
+}
+
+.field label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  font-size: var(--fs-base);
+}
+
+.input:focus-visible {
+  border-color: var(--accent-bright);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+textarea.input {
+  resize: vertical;
+}
+
+.submit {
+  min-height: 44px;
+}
+
+.hint {
+  font-size: var(--fs-xs);
+  color: var(--steel);
+}
+
+.error {
+  font-size: var(--fs-sm);
+  color: var(--danger);
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--warning-tint);
+  font-size: var(--fs-sm);
+  margin-top: var(--s-2);
+}
+
+.notice code {
+  font-size: 0.9em;
+}
+
+.review {
+  margin-top: var(--s-3);
+}
+
+/* Rows whose fields carry help text: align labels, not bottoms. */
+/* Equal columns that fill the card, so a row of fields never leaves one stranded on its own line. */
+.rowTop {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: start;
+}
+
+.rowTop .field {
+  min-width: 0;
+}
+
+fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.good {
+  background: var(--success-tint);
+}
+
+.bad {
+  background: var(--danger-tint);
+}
+
+/* One-line form inside a table cell */
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  max-width: 260px;
+}
+
+.inlineInput {
+  width: 110px;
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: var(--fs-sm);
+}
+
+.inline :global(.btn) {
+  min-height: 38px;
+}
+
+.inlineNarrow {
+  width: 6em;
+}

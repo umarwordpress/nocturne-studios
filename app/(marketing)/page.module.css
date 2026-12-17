@@ -1,0 +1,141 @@
+/* Alternate sections sit on a white band so the page has rhythm. */
+.band {
+  background: linear-gradient(to bottom, var(--white), var(--panel));
+  border-block: 1px solid var(--line);
+}
+
+.iconTile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  background: var(--accent-tint);
+  color: var(--accent);
+  margin-bottom: var(--s-5);
+}
+
+/* Why us */
+.facts {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s-4);
+}
+
+.facts li {
+  padding: var(--s-6);
+}
+
+.facts h3,
+.bentoCard h3 {
+  font-size: var(--fs-lg);
+  margin-bottom: var(--s-2);
+}
+
+.facts p,
+.bentoCard p {
+  color: var(--steel);
+  font-size: var(--fs-sm);
+}
+
+.more {
+  margin-top: var(--s-6);
+}
+
+/* Platform bento: wide, narrow / narrow, wide */
+.bento {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s-4);
+}
+
+.bentoCard {
+  position: relative;
+  overflow: hidden;
+  padding: var(--s-7) var(--s-6);
+  min-height: 240px;
+}
+
+.bentoCard:nth-child(1),
+.bentoCard:nth-child(4) {
+  grid-column: span 2;
+}
+
+.bentoCard:nth-child(1) {
+  background: linear-gradient(135deg, #ffffff 40%, var(--accent-tint));
+}
+
+.bentoCard:nth-child(4) {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.bentoCard:nth-child(4) p {
+  color: var(--on-ink-muted);
+}
+
+.bentoCard:nth-child(4) .iconTile {
+  background: #1d2733;
+  color: var(--accent-on-ink);
+}
+
+.bentoCard p {
+  max-width: 44ch;
+}
+
+/* Transparency */
+.trust {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: var(--s-8);
+  align-items: center;
+}
+
+.trust :global(.section-head) {
+  margin-bottom: 0;
+}
+
+.trustLink {
+  margin-top: var(--s-6);
+}
+
+@media (max-width: 1000px) {
+  .facts {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .trust {
+    grid-template-columns: 1fr;
+    gap: var(--s-7);
+  }
+
+  .bento {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .bentoCard:nth-child(1),
+  .bentoCard:nth-child(4) {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 560px) {
+  .facts,
+  .bento {
+    grid-template-columns: 1fr;
+  }
+
+  .bentoCard:nth-child(1),
+  .bentoCard:nth-child(4) {
+    grid-column: auto;
+  }
+
+  .bentoCard {
+    min-height: 0;
+  }
+}
