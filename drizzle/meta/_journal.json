@@ -85,6 +85,20 @@
       "when": 1797510247152,
       "tag": "0011_campaign_views_offset",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797511729887,
+      "tag": "0012_campaign_eligible_videos_offset",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797511944423,
+      "tag": "0013_campaign_assets",
+      "breakpoints": true
     }
   ]
 }

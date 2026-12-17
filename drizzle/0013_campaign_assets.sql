@@ -1,0 +1,1 @@
+ALTER TABLE "campaigns" ADD COLUMN "assets" text[] DEFAULT '{}' NOT NULL;

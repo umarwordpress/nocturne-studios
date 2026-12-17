@@ -11,6 +11,7 @@ import {
   reviewCampaignAction,
   reviewJoinAction,
   setCampaignSpentAction,
+  updateCampaignAssetsAction,
   submitDraftAction,
   submitVideoAction,
   type ActionState,
@@ -554,75 +555,96 @@ export function EarningReview({ submissionId, amountLabel }: { submissionId: str
   );
 }
 
-/** Admin: budget already used outside the platform, counted as spent. */
-export function SpentOffsetForm({
+/** Admin: budget, people, views and videos from before or outside the platform. */
+export function CampaignNumbersForm({
   campaignId,
-  current,
   currency,
-  participants,
-  views,
+  values,
 }: {
   campaignId: string;
-  current: string;
   currency: string;
-  participants: number;
-  views: number;
+  values: { spent: string; participants: number; reported: number; eligible: number; videos: number };
 }) {
   const id = useId();
   const [state, run, pending] = useActionState(setCampaignSpentAction, null);
-  const err = state?.fieldErrors?.spent ?? state?.fieldErrors?.participants ?? state?.fieldErrors?.views;
+  const fe = state?.fieldErrors ?? {};
+  const fields = [
+    { name: "spent", label: `Budget already used (${currency})`, value: values.spent, mode: "decimal" as const },
+    { name: "participants", label: "Participants", value: values.participants },
+    { name: "reported", label: "Reported views", value: values.reported },
+    { name: "eligible", label: "Eligible views", value: values.eligible },
+    { name: "videos", label: "Videos submitted", value: values.videos },
+  ];
   return (
-    <form action={run} className={styles.inline}>
+    <form action={run} className={styles.form}>
       <input type="hidden" name="campaignId" value={campaignId} />
-      <label htmlFor={`${id}-s`} className="visually-hidden">
-        Budget already used ({currency})
-      </label>
-      <input
-        id={`${id}-s`}
-        name="spent"
-        inputMode="decimal"
-        defaultValue={current}
-        required
-        className={`${styles.input} ${styles.inlineInput}`}
-        aria-invalid={Boolean(err)}
-        aria-describedby={err ? `${id}-e` : undefined}
-      />
-      <label htmlFor={`${id}-p`} className="visually-hidden">
-        Participants so far (leave empty to estimate from the amount)
-      </label>
-      <input
-        id={`${id}-p`}
-        name="participants"
-        inputMode="numeric"
-        defaultValue={participants || ""}
-        placeholder="Auto people"
-        title="Participants so far. Leave empty to estimate from the amount (about 5,000 views per creator)."
-        className={`${styles.input} ${styles.inlineInput} ${styles.inlineNarrow}`}
-        aria-invalid={Boolean(state?.fieldErrors?.participants)}
-        aria-describedby={err ? `${id}-e` : undefined}
-      />
-      <label htmlFor={`${id}-v`} className="visually-hidden">
-        Views so far (leave empty to estimate from the amount)
-      </label>
-      <input
-        id={`${id}-v`}
-        name="views"
-        inputMode="numeric"
-        defaultValue={views || ""}
-        placeholder="Auto views"
-        title="Views so far, counted as reported and eligible. Leave empty to estimate from the amount at the campaign rate."
-        className={`${styles.input} ${styles.inlineInput} ${styles.inlineNarrow}`}
-        aria-invalid={Boolean(state?.fieldErrors?.views)}
-        aria-describedby={err ? `${id}-e` : undefined}
-      />
-      <button type="submit" className="btn btn-secondary" disabled={pending}>
-        {pending ? "Saving…" : "Save"}
-      </button>
-      {err && (
-        <p id={`${id}-e`} className={styles.error}>
-          {err}
+      <div className={`${styles.row} ${styles.rowTop}`}>
+        {fields.map((f) => (
+          <div key={f.name} className={styles.field}>
+            <label htmlFor={`${id}-${f.name}`}>{f.label}</label>
+            <input
+              id={`${id}-${f.name}`}
+              name={f.name}
+              inputMode={f.mode ?? "numeric"}
+              defaultValue={f.value || ""}
+              required={f.name === "spent"}
+              placeholder={f.name === "spent" ? undefined : "Auto"}
+              className={styles.input}
+              aria-invalid={Boolean(fe[f.name])}
+              aria-describedby={fe[f.name] ? `${id}-${f.name}-e` : undefined}
+            />
+            {fe[f.name] && (
+              <p id={`${id}-${f.name}-e`} className={styles.error}>
+                {fe[f.name]}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+      <p className={styles.hint}>
+        These are added to what happens on the platform. Leave a count empty to estimate it: eligible views from the
+        amount at the campaign rate, reported views equal to eligible, one participant per ~5,000 views, one video per
+        participant.
+      </p>
+      <div>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
+          {pending ? "Saving…" : "Save numbers"}
+        </button>
+      </div>
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** Brand: links to logos, clips or a Drive folder that approved creators may use. */
+export function CampaignAssetsForm({ campaignId, assets }: { campaignId: string; assets: string[] }) {
+  const id = useId();
+  const [state, run, pending] = useActionState(updateCampaignAssetsAction, null);
+  const err = state?.fieldErrors?.assets;
+  return (
+    <form action={run} className={styles.form}>
+      <input type="hidden" name="campaignId" value={campaignId} />
+      <div className={styles.field}>
+        <label htmlFor={`${id}-a`}>Links, one per line</label>
+        <textarea
+          id={`${id}-a`}
+          name="assets"
+          rows={4}
+          defaultValue={assets.join("\n")}
+          placeholder="Logo pack - https://drive.google.com/…"
+          className={styles.input}
+          aria-invalid={Boolean(err)}
+          aria-describedby={`${id}-m`}
+        />
+        <p id={`${id}-m`} className={err ? styles.error : styles.hint}>
+          {err ?? "Add a label before the link if you like. Make Drive folders viewable by anyone with the link."}
         </p>
-      )}
+      </div>
+      <div>
+        <button type="submit" className="btn btn-secondary" disabled={pending}>
+          {pending ? "Saving…" : "Save content"}
+        </button>
+      </div>
       <Result state={state} />
     </form>
   );

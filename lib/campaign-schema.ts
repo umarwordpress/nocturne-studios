@@ -32,6 +32,7 @@ export type CampaignValues = {
   eligibility: string; // one rule per line
   guidelines: string;
   prohibited: string;
+  assets: string; // content creators may use: one link per line, optionally "Label - https://…"
   platforms: string[];
 };
 export type CampaignErrors = Partial<Record<keyof CampaignValues, string>>;
@@ -52,19 +53,20 @@ export const emptyCampaign: CampaignValues = {
   eligibility: "Only views after the video is submitted count",
   guidelines: "",
   prohibited: "",
+  assets: "",
   platforms: ["YouTube"],
 };
 
 /** datetime-local value ("2026-12-05T18:00") interpreted as Asia/Karachi (UTC+5, no DST). */
 export const pkt = (v: string) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? Date.parse(`${v}:00+05:00`) : NaN);
 
-export const lines = (v: string) =>
+export const lines = (v: string, max = 200) =>
   v
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean)
     .slice(0, 20)
-    .map((l) => l.slice(0, 200));
+    .map((l) => l.slice(0, max));
 
 export function validateCampaign(v: CampaignValues, now: number, limits: DurationLimits = DEFAULT_LIMITS): CampaignErrors {
   const e: CampaignErrors = {};
@@ -96,8 +98,27 @@ export function validateCampaign(v: CampaignValues, now: number, limits: Duratio
     e.platforms = "Choose at least one platform.";
   }
   if (!lines(v.guidelines).length) e.guidelines = "List at least one content requirement.";
+  const assets = assetsError(v.assets);
+  if (assets) e.assets = assets;
   return e;
 }
+
+/** A content line: "Logo pack - https://drive.google.com/…" or a bare link. Null when it has no http(s) link. */
+export function parseAsset(line: string): { label: string; url: string } | null {
+  const m = line.match(/https?:\/\/\S+/);
+  if (!m) return null;
+  try {
+    const url = new URL(m[0]);
+    const label = line.replace(m[0], "").replace(/[\s:|–-]+$/, "").trim();
+    return { label: label || url.hostname.replace(/^www\./, ""), url: url.href };
+  } catch {
+    return null;
+  }
+}
+
+/** Error for the content-to-use lines, if any line lacks a link. */
+export const assetsError = (v: string) =>
+  lines(v, 1000).some((l) => !parseAsset(l)) ? "Each line needs a link starting with https://, e.g. a Google Drive folder." : undefined;
 
 /** Converts validated form values into database columns. Call only after validateCampaign passes. */
 export function toCampaignRow(v: CampaignValues) {
@@ -114,6 +135,7 @@ export function toCampaignRow(v: CampaignValues) {
     eligibility: lines(v.eligibility),
     guidelines: lines(v.guidelines),
     prohibited: lines(v.prohibited),
+    assets: lines(v.assets, 1000), // long enough for share links
     // Kept in the canonical order so lists and icons always read the same way.
     platforms: platforms.filter((p) => v.platforms.includes(p)) as Platform[],
   };
