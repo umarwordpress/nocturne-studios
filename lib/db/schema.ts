@@ -168,8 +168,10 @@ export const campaigns = pgTable(
     spentOffsetMinor: bigint({ mode: "number" }).notNull().default(0),
     // Creators who took part before or outside this platform; set by an admin with spentOffsetMinor.
     participantsOffset: integer().notNull().default(0),
-    // Views earned before or outside this platform; set by an admin, counted as reported and eligible.
+    // Reported views, eligible views and videos from before or outside this platform; set by an admin.
     viewsOffset: bigint({ mode: "number" }).notNull().default(0),
+    eligibleOffset: bigint({ mode: "number" }).notNull().default(0),
+    videosOffset: integer().notNull().default(0),
     capViewsPerVideo: integer(),
     startsAt: timestamp({ withTimezone: true }).notNull(),
     endsAt: timestamp({ withTimezone: true }).notNull(),
@@ -177,6 +179,8 @@ export const campaigns = pgTable(
     eligibility: text().array().notNull().default(sql`'{}'`),
     guidelines: text().array().notNull().default(sql`'{}'`),
     prohibited: text().array().notNull().default(sql`'{}'`),
+    // Content creators may use (logo packs, Drive folders): one "Label - link" per entry. Shown to approved creators only.
+    assets: text().array().notNull().default(sql`'{}'`),
     submittedForApprovalAt: timestamp({ withTimezone: true }),
     reviewedAt: timestamp({ withTimezone: true }),
     reviewedBy: text().references(() => user.id),
@@ -191,6 +195,8 @@ export const campaigns = pgTable(
     check("campaigns_budget_positive", sql`${t.budgetMinor} > 0`),
     check("campaigns_participants_offset_nonneg", sql`${t.participantsOffset} >= 0`),
     check("campaigns_views_offset_nonneg", sql`${t.viewsOffset} >= 0`),
+    check("campaigns_eligible_offset_nonneg", sql`${t.eligibleOffset} >= 0`),
+    check("campaigns_videos_offset_nonneg", sql`${t.videosOffset} >= 0`),
     check("campaigns_spent_offset_range", sql`${t.spentOffsetMinor} >= 0 and ${t.spentOffsetMinor} <= ${t.budgetMinor}`),
     check("campaigns_dates", sql`${t.endsAt} > ${t.startsAt}`),
   ],

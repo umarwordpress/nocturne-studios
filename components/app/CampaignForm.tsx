@@ -171,6 +171,12 @@ export default function CampaignForm({ limits }: { limits: DurationLimits }) {
       {field("guidelines", "Content requirements", <textarea rows={4} {...props("guidelines")} />, "One per line, e.g. required wording, links, minimum length.")}
       {field("eligibility", "Who can join", <textarea rows={3} {...props("eligibility")} />, "One per line.")}
       {field("prohibited", "Prohibited content", <textarea rows={3} {...props("prohibited")} />, "Optional. One per line.")}
+      {field(
+        "assets",
+        "Content to use",
+        <textarea rows={3} placeholder="Logo pack - https://drive.google.com/…" {...props("assets")} />,
+        "Optional. Links to logos, clips or a Google Drive folder, one per line. Only creators you approve see them. You can change them later.",
+      )}
 
       <div className="btn-row">
         <button type="submit" name="intent" value="submit" className="btn btn-primary" disabled={pending}>

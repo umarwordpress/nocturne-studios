@@ -13,7 +13,7 @@ import { imageType, isManual, MAX_PROOF_BYTES, parseVideoUrl, parseViews } from 
 import { getCampaign, getPlatformSettings, getWallets } from "@/lib/data";
 import { validatePayout } from "@/lib/payout";
 import { syncVideos } from "@/lib/video-sync";
-import { countries, DEFAULT_COUNTRY, liveStatus, rateCountries, toCampaignRow, validateCampaign, validateSettings, type CampaignValues } from "@/lib/campaign-schema";
+import { assetsError, countries, DEFAULT_COUNTRY, lines, liveStatus, rateCountries, toCampaignRow, validateCampaign, validateSettings, type CampaignValues } from "@/lib/campaign-schema";
 import { requireBrand, requireCreator, requireUser } from "@/lib/session";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { notify } from "@/lib/email";
@@ -259,6 +259,7 @@ function campaignValues(form: FormData): CampaignValues {
     eligibility: String(form.get("eligibility") ?? ""),
     guidelines: String(form.get("guidelines") ?? ""),
     prohibited: String(form.get("prohibited") ?? ""),
+    assets: String(form.get("assets") ?? ""),
     platforms: form.getAll("platforms").map(String),
   };
 }
@@ -302,6 +303,23 @@ export async function submitDraftAction(campaignId: string): Promise<ActionState
   revalidatePath("/brand", "layout");
   revalidatePath("/admin", "layout");
   return { ok: "Submitted for approval." };
+}
+
+export async function updateCampaignAssetsAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const { brand } = await requireBrand();
+  const campaignId = str(form, "campaignId");
+  const assets = String(form.get("assets") ?? "");
+  if (!isUuid(campaignId)) return { error: "Campaign not found." };
+  const error = assetsError(assets);
+  if (error) return { fieldErrors: { assets: error } };
+  const res = await db
+    .update(schema.campaigns)
+    .set({ assets: lines(assets, 1000) })
+    .where(and(eq(schema.campaigns.id, campaignId), eq(schema.campaigns.brandId, brand.id)))
+    .returning({ id: schema.campaigns.id });
+  if (!res.length) return { error: "Only your own campaigns can be changed." };
+  revalidatePath("/", "layout");
+  return { ok: "Saved. Approved creators see these links on the campaign." };
 }
 
 export async function reviewJoinAction(campaignId: string, creatorId: string, decision: "approve" | "reject"): Promise<ActionState> {
@@ -714,12 +732,17 @@ export async function setCampaignSpentAction(_: ActionState, form: FormData): Pr
   const admin = await requireUser("admin");
   const campaignId = str(form, "campaignId");
   const amount = parseMoneyToMinor(str(form, "spent"));
-  const peopleRaw = str(form, "participants");
-  const viewsRaw = str(form, "views");
+  // Each count may be left empty to estimate it; see below.
+  const raw = { participants: 6, reported: 12, eligible: 12, videos: 6 };
+  const given: Partial<Record<keyof typeof raw, number>> = {};
   if (!isUuid(campaignId)) return { error: "Campaign not found." };
   if (amount === null) return { fieldErrors: { spent: "Enter an amount like 30 or 30.50." } };
-  if (peopleRaw && !/^\d{1,6}$/.test(peopleRaw)) return { fieldErrors: { participants: "Enter a whole number, or leave it empty." } };
-  if (viewsRaw && !/^\d{1,12}$/.test(viewsRaw)) return { fieldErrors: { views: "Enter a whole number, or leave it empty." } };
+  for (const [name, digits] of Object.entries(raw) as [keyof typeof raw, number][]) {
+    const v = str(form, name);
+    if (!v) continue;
+    if (!new RegExp(`^\\d{1,${digits}}$`).test(v)) return { fieldErrors: { [name]: "Enter a whole number, or leave it empty." } };
+    given[name] = Number(v);
+  }
 
   const result = await db.transaction(async (tx) => {
     const [c] = await tx.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId)).for("update");
@@ -738,23 +761,31 @@ export async function setCampaignSpentAction(_: ActionState, form: FormData): Pr
     if (amount > room) {
       return { fieldErrors: { spent: `Can't be more than ${formatMoney(room, c.currency)} (budget minus approved earnings).` } };
     }
-    // Left empty: views are what the amount buys at the base rate; people assume ~5,000 views per creator.
-    const views = viewsRaw ? Number(viewsRaw) : Math.round((amount * 1000) / c.rateMinor);
-    const people = peopleRaw ? Number(peopleRaw) : Math.round(views / AVG_VIEWS_PER_CREATOR);
-    await tx
-      .update(schema.campaigns)
-      .set({ spentOffsetMinor: amount, participantsOffset: people, viewsOffset: views })
-      .where(eq(schema.campaigns.id, c.id));
+    // Left empty: eligible views are what the amount buys at the base rate, reported views match them,
+    // each creator brings ~5,000 views and one video.
+    const eligible = given.eligible ?? Math.round((amount * 1000) / c.rateMinor);
+    const reported = given.reported ?? eligible;
+    const people = given.participants ?? Math.round(eligible / AVG_VIEWS_PER_CREATOR);
+    const videos = given.videos ?? people;
+    const after = { spentOffsetMinor: amount, participantsOffset: people, viewsOffset: reported, eligibleOffset: eligible, videosOffset: videos };
+    await tx.update(schema.campaigns).set(after).where(eq(schema.campaigns.id, c.id));
     await tx.insert(schema.auditLogs).values({
       actorId: admin.id,
       action: "campaign.spent_offset",
       entityType: "campaign",
       entityId: c.id,
-      before: { spentOffsetMinor: c.spentOffsetMinor, participantsOffset: c.participantsOffset, viewsOffset: c.viewsOffset },
-      after: { spentOffsetMinor: amount, participantsOffset: people, viewsOffset: views, currency: c.currency },
+      before: {
+        spentOffsetMinor: c.spentOffsetMinor,
+        participantsOffset: c.participantsOffset,
+        viewsOffset: c.viewsOffset,
+        eligibleOffset: c.eligibleOffset,
+        videosOffset: c.videosOffset,
+      },
+      after: { ...after, currency: c.currency },
     });
+    const est = (k: keyof typeof raw) => (given[k] === undefined ? " (estimated)" : "");
     return {
-      ok: `Saved: ${formatMoney(amount, c.currency)} already used of ${formatMoney(c.budgetMinor, c.currency)}, ${people} ${people === 1 ? "participant" : "participants"}${peopleRaw ? "" : " (estimated)"}, ${formatNumber(views)} views${viewsRaw ? "" : " (estimated)"}.`,
+      ok: `Saved: ${formatMoney(amount, c.currency)} already used of ${formatMoney(c.budgetMinor, c.currency)}, ${people} ${people === 1 ? "participant" : "participants"}${est("participants")}, ${formatNumber(reported)} reported views${est("reported")}, ${formatNumber(eligible)} eligible views${est("eligible")}, ${videos} ${videos === 1 ? "video" : "videos"}${est("videos")}.`,
     };
   });
   if (result.ok) revalidatePath("/", "layout");

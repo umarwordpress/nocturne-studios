@@ -120,17 +120,6 @@ fieldset.field {
   max-width: 260px;
 }
 
-.inlineInput {
-  width: 110px;
-  min-height: 38px;
-  padding: 6px 10px;
-  font-size: var(--fs-sm);
-}
-
 .inline :global(.btn) {
   min-height: 38px;
-}
-
-.inlineNarrow {
-  width: 6em;
 }

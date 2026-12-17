@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PlatformIcon } from "@/components/Icons";
 import { notFound } from "next/navigation";
-import { JoinReviewButtons, SubmitDraftButton } from "@/components/app/Forms";
+import { CampaignAssetsForm, JoinReviewButtons, SubmitDraftButton } from "@/components/app/Forms";
 import { Badge, Callout, EmptyState, Meter, Money, PageHeader, Panel, Stat, StatGrid, Table, ui } from "@/components/app/ui";
 import { getCampaign, getCampaignJoins } from "@/lib/data";
 import { requireBrand } from "@/lib/session";
@@ -53,7 +53,7 @@ export default async function BrandCampaignReport({ params }: Props) {
       )}
 
       <StatGrid>
-        <Stat label="Participants" value={c.participants} note={`${c.submissions.length} videos submitted`} />
+        <Stat label="Participants" value={c.participants} note={`${c.videos} videos submitted`} />
         <Stat label="Reported views" value={formatNumber(c.reported)} />
         <Stat label="Eligible views" value={formatNumber(c.eligible)} note={c.capViewsPerVideo ? `Cap ${formatNumber(c.capViewsPerVideo)} per video` : "No per-video cap"} />
         <Stat label={`Estimated spend · ${cur}`} value={formatMoney(c.estimatedSpend, cur)} note={`Approved ${formatMoney(c.approvedSpend, cur)}`} />
@@ -68,6 +68,13 @@ export default async function BrandCampaignReport({ params }: Props) {
           {formatMoney(c.remainingBudget, cur)} remaining of {formatMoney(c.budgetMinor, cur)}. The campaign stops
           accruing when the budget or the deadline is reached.
         </p>
+      </Panel>
+
+      <Panel
+        title="Content to use"
+        description="Logos, clips or a Google Drive folder for creators to use in their videos. Only creators you approve see these links."
+      >
+        <CampaignAssetsForm campaignId={c.id} assets={c.assets} />
       </Panel>
 
       <Panel

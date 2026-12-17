@@ -7,6 +7,7 @@ import { BrandMark, Meter } from "@/components/app/ui";
 import { getCampaign, getJoinStatuses } from "@/lib/data";
 import { requireCreator } from "@/lib/session";
 import { earningMinor } from "@/lib/earnings";
+import { parseAsset } from "@/lib/campaign-schema";
 import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import styles from "./CampaignDetail.module.css";
 
@@ -20,6 +21,7 @@ export default async function CampaignDetail({ id, inModal = false }: { id: stri
   if (!c || (c.status !== "Active" && c.status !== "Scheduled" && !joined)) notFound();
   const usedPct = Math.min(100, Math.round((c.estimatedSpend / c.budgetMinor) * 100));
   const exampleViews = 10000;
+  const assets = c.assets.map(parseAsset).filter((a) => a !== null);
 
   const howItWorks: { icon: IconName; title: string; body: string }[] = [
     {
@@ -139,6 +141,38 @@ export default async function CampaignDetail({ id, inModal = false }: { id: stri
           ))}
         </ul>
       </section>
+
+      {(assets.length > 0 || c.brand.logoUrl) && (
+        <section className={styles.section}>
+          <h2>Content to use</h2>
+          {joined ? (
+            <ul className={styles.rows}>
+              {c.brand.logoUrl && (
+                <li>
+                  <span className={styles.rowIcon}>
+                    <Icon name="link" size={16} />
+                  </span>
+                  <a href={c.brand.logoUrl} download className="text-link">
+                    {c.brand.name} logo
+                  </a>
+                </li>
+              )}
+              {assets.map((a) => (
+                <li key={a.url}>
+                  <span className={styles.rowIcon}>
+                    <Icon name="link" size={16} />
+                  </span>
+                  <a href={a.url} target="_blank" rel="noopener noreferrer" className="text-link">
+                    {a.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.body}>The brand shares its logo and content with creators it approves for this campaign.</p>
+          )}
+        </section>
+      )}
 
       <section className={styles.section}>
         <h2>Who can join</h2>
